@@ -15,7 +15,6 @@ export const SettingsButton = observer(() => {
     <Button
       variant="ghost"
       size="icon"
-      className="relative"
       onClick={() => {
         store.setPreSelectedItemSettingsModal(null);
         store.setIsSettingsModalOpen(true);
@@ -26,9 +25,6 @@ export const SettingsButton = observer(() => {
     >
       <span className="sr-only">Settings</span>
       <SlidersHorizontal />
-      {store.appInfo?.update_available && (
-        <div className="absolute -top-0.5 -right-0.5 h-2 w-2 flex-none rounded-full border-1 border-yellow-500 bg-yellow-500"></div>
-      )}
     </Button>
   );
 });

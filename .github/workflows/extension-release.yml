@@ -1,0 +1,72 @@
+name: Release Favolink Clipper
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Set the Chrome manifest version from the tag
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const version = process.env.GITHUB_REF_NAME;
+          const parts = version.split('.');
+          if (parts.length !== 3 || parts.some(p => !/^(0|[1-9]\d*)$/.test(p) || Number(p) > 65535) || version === '0.0.0') {
+            throw new Error('Invalid Chrome extension version');
+          }
+          const path = 'extension/static/manifest.json';
+          const manifest = JSON.parse(readFileSync(path, 'utf8'));
+          writeFileSync(path, JSON.stringify({ ...manifest, version }, null, 2) + '\n');
+          NODE
+      - run: npx playwright-core install chromium --no-shell
+      - name: Build and test the extension against a temporary local library
+        env:
+          API_ONLY: '1'
+        run: npm run extension:test
+      - name: Package the unpacked extension
+        working-directory: extension/dist
+        run: |
+          archive="$GITHUB_WORKSPACE/favolink-clipper-$GITHUB_REF_NAME.zip"
+          zip -qr "$archive" .
+          unzip -tq "$archive"
+          unzip -p "$archive" manifest.json | jq -e --arg version "$GITHUB_REF_NAME" '.version == $version'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clipper
+          path: favolink-clipper-*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: clipper
+      - name: Publish the ZIP to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "favolink-clipper-$GITHUB_REF_NAME.zip" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Favolink Clipper $GITHUB_REF_NAME" \
+            --notes 'Extract the ZIP, open chrome://extensions, enable Developer mode, and choose Load unpacked. Select the folder containing manifest.json, then enter your Favolink address in Options.'

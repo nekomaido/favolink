@@ -70,16 +70,10 @@ class MainStore {
   preSelectedItemSettingsModal: string | null = null;
   isItemModalOpen: boolean = false;
   modalOpenItemID: number | null = null;
-  appInfo: {
-    installed_version: string | null;
-    latest_version: string | null;
-    update_available: boolean | null;
-  } | null = null;
 
   constructor(prefStore) {
     this.prefStore = prefStore;
     makeAutoObservable(this); // Makes state observable and actions transactional
-    this.appInfo = { installed_version: '2.0.0', latest_version: null, update_available: null };
   }
 
   setIsSetupRequired = (val: boolean) => {
@@ -89,9 +83,6 @@ class MainStore {
     this.user = user;
   };
 
-  unsetUser = () => {
-    this.user = null;
-  };
   setIsAuthRequired = (val: boolean) => {
     this.isAuthRequired = val;
   };
@@ -247,7 +238,7 @@ class MainStore {
       if (refreshImage && data.image) await api('images/' + id, {}, 'DELETE');
       return this.reload();
     });
-  getUser = async (silent = false) => {
+  getUser = async () => {
     const me = await attempt(() => api<{ username: string | null; setup: boolean }>('auth/me'));
     if (!me) {
       this.setIsSetupRequired(false);
@@ -258,10 +249,6 @@ class MainStore {
     this.setIsAuthRequired(!me.username && !me.setup);
     if (!me.username) return null;
     this.setUser({ username: me.username, id: 1 });
-    return true;
-  };
-  initializeDatabase = async () => {
-    this.setIsSetupRequired(false);
     return true;
   };
   authenticate = (action: string, values: LoginType) =>

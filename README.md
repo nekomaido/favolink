@@ -2,24 +2,11 @@
 
 Favolink is a private, self-hosted bookmark manager for one person.
 
-**Author** · [nekomaido](https://github.com/nekomaido)
-
-## What changed
-
-Favolink replaces the original PHP backend with a TypeScript API built with Hono. A single Cloudflare Worker serves the React app and API, so you don’t need a PHP server.
-
-- Organize bookmarks in nested folders and use flat tags to filter across folders.
-- Drag to select multiple bookmarks, then move them together or edit their tags in bulk.
-- Search titles, URLs, descriptions and notes with full-text search.
-- Save pages from Chrome with customizable shortcuts and an optional one-click save mode.
-
 ## Quick deploy to Cloudflare
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nekomaido/favolink)
 
 For a new library, [enable R2](https://developers.cloudflare.com/r2/get-started/), click the button, and connect your Git account. Choose a new D1 database and R2 bucket. Keep the build and deploy commands set to `npm run build` and `npm run deploy`. Cloudflare creates the resources and the deploy script initializes the database.
-
-**Open the deployed URL immediately and create your account.** The first person to register becomes the owner.
 
 ## Tech stack
 
@@ -85,7 +72,7 @@ npm run build
 npx wrangler deploy
 ```
 
-**On first deployment, open the URL Wrangler prints and register immediately.** The first person to register becomes the sole owner. Local accounts and bookmarks stay local.
+Local accounts and bookmarks stay local.
 
 To check the [Worker package](https://developers.cloudflare.com/workers/wrangler/commands/workers/#deploy) without publishing, run `npx wrangler deploy --dry-run` after building.
 
@@ -102,4 +89,6 @@ If present, the Git-ignored `.wrangler/recovery.json` takes precedence for remot
 
 Favolink grew out of [Faved](https://github.com/denho/faved) by Denis Dvali.
 
-[MIT license](LICENSE) · [Report a security issue](SECURITY.md)
+Favolink replaces the original PHP backend with a TypeScript API built with Hono. A single Cloudflare Worker serves both the React app and the API.
+
+[MIT license](LICENSE)

@@ -2,6 +2,10 @@
 
 Chrome Manifest V3 extension for this Favolink project. The default toolbar action opens the Favolink editor. It uses the theme and account from your Favolink browser session.
 
+## Install from GitHub
+
+Download the Clipper ZIP from [Releases](https://github.com/nekomaido/favolink/releases/latest), extract it and open `chrome://extensions`. Enable **Developer mode**, choose **Load unpacked** and select the extracted folder containing `manifest.json`.
+
 ## Build and load
 
 From the repository root, use Node.js 24 or newer and run
@@ -48,6 +52,10 @@ Run `npm run extension:dev` in another terminal to watch TypeScript, HTML, CSS a
 - `static/` contains the manifest and options page. The editor gets draft fields in the URL fragment, which can appear in browser history. No automatic background browsing takes place.
 - `assets.mjs` copies the icons, static files and [shared theme](../frontend/src/theme.css). The options page follows the system theme. The bookmark editor uses your Favolink theme. Rebuild both after changing shared colors or corner sizes.
 - The manifest public key keeps the unpacked ID stable. If a published build uses another ID, update the exact clipper origin in `server/auth.ts` for one-click saving. Server requests still require a valid session. The origin exception only applies to bookmark creation.
+
+## Release
+
+Push a numeric version tag such as `1.0.1` to publish a GitHub release. The workflow uses the tag for the packaged manifest version and ZIP filename. It runs the extension tests before publishing. For a matching local build, update the version in `extension/package.json` and `extension/static/manifest.json` before tagging.
 
 ## Testing
 

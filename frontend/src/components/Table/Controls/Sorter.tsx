@@ -9,7 +9,6 @@ import {
 import { DropdownMenuTrigger } from '@radix-ui/react-dropdown-menu';
 import { JSX } from 'react';
 import { ItemType } from '@/lib/types.ts';
-import * as React from 'react';
 
 export const Sorter: ({
   selectedSortColumn,

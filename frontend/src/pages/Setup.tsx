@@ -2,25 +2,19 @@ import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button.tsx';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.tsx';
 import { observer } from 'mobx-react-lite';
-import { useContext, useState } from 'react';
+import { useContext } from 'react';
 import { StoreContext } from '@/store/storeContext.ts';
 import { Navigate, useNavigate } from 'react-router-dom';
 
 export const Setup = observer(() => {
   const store = useContext(StoreContext);
   const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState(false);
-
-  const submit = async () => {
-    setIsLoading(true);
-    const success = await store.initializeDatabase();
-    if (success) {
-      navigate('/setup/auth', { replace: true });
-    }
-    setIsLoading(false);
+  const submit = () => {
+    store.setIsSetupRequired(false);
+    navigate('/setup/auth', { replace: true });
   };
 
-  if (!isLoading && !store.isSetupRequired) {
+  if (!store.isSetupRequired) {
     return <Navigate to="/" replace />;
   }
 
@@ -39,8 +33,8 @@ export const Setup = observer(() => {
               <strong>Note:</strong> Your database is ready. Next, create your owner account.
             </p>
           </div>
-          <Button className="w-full" disabled={isLoading} onClick={submit}>
-            {isLoading ? 'Opening...' : 'Get started'}
+          <Button className="w-full" onClick={submit}>
+            Get started
           </Button>
         </CardContent>
       </Card>

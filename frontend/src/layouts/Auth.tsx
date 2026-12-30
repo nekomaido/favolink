@@ -1,4 +1,3 @@
-import React from 'react';
 import { Logo } from '@/components/Logo.tsx';
 
 export const Auth = ({ children }) => {

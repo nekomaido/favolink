@@ -1,11 +1,10 @@
 import EditItemForm from '@/components/EditItem/EditItemForm.tsx';
 import { observer } from 'mobx-react-lite';
-import { useParams } from 'react-router';
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { StoreContext } from '@/store/storeContext.ts';
 import { Spinner } from '@/components/ui/spinner.tsx';
 import { NotFound } from '@/layouts/NotFound.tsx';
-import { useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 
 export const EditItem = observer(() => {
   const store = useContext(StoreContext);

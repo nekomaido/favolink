@@ -2,7 +2,6 @@ import { BookmarkRow } from '@/components/LibraryDrag';
 import { BookmarkCheckbox } from '../Controls/BookmarkCheckbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table.tsx';
 import { flexRender } from '@tanstack/react-table';
-import * as React from 'react';
 import { cn } from '@/lib/utils.ts';
 
 export const TableLayout = ({ table, rows, rowProps, selecting }) => {

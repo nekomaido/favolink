@@ -1,6 +1,5 @@
 import { BookmarkRow } from '@/components/LibraryDrag';
 import { BookmarkCheckbox } from '../Controls/BookmarkCheckbox';
-import * as React from 'react';
 import { renderField } from '@/components/Table/FieldFormatters.tsx';
 
 export const ListLayout = ({ rows, rowProps, selecting }) => {

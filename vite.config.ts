@@ -9,10 +9,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './frontend/src'),
-      '@components': path.resolve(__dirname, './frontend/src/components'),
-      '@assets': path.resolve(__dirname, './frontend/src/assets'),
-      '@api': path.resolve(__dirname, './frontend/src/api'),
-      '@utils': path.resolve(__dirname, './frontend/src/utils'),
     },
   },
 });

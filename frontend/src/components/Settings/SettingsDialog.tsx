@@ -73,9 +73,6 @@ export const SettingsDialog = observer(() => {
                 >
                   <Icon className="text-muted-foreground" />
                   {title}
-                  {id === 'about' && store.appInfo?.update_available && (
-                    <span className="size-2 rounded-full bg-amber-500" title="Update available" />
-                  )}
                   <ChevronRight className="text-muted-foreground ml-auto md:hidden" />
                 </TabsTrigger>
               ))}

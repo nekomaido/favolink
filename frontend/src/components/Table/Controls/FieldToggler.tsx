@@ -1,5 +1,4 @@
 import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu.tsx';
-import * as React from 'react';
 
 export const FieldToggler = ({ columns, onChange }: { columns: any; onChange: any }) => {
   return columns.map((column) => {
