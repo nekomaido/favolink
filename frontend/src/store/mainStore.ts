@@ -2,14 +2,16 @@ import { makeAutoObservable } from 'mobx';
 import { toast } from 'sonner';
 import { api, client } from '../../../src/api';
 import { importData, exportData } from '../../../src/transfer';
-import { type Tag, type Item } from '../../../shared';
+import { resolveTagIds } from '../../../src/tags';
+import { type Tag, type Folder, type Item } from '../../../shared';
 const display = (b: Item): ItemType => ({
   ...b,
   comments: b.notes,
   created_at: new Date(b.created).toLocaleString(),
   updated_at: new Date(b.updated).toLocaleString(),
 });
-const payload = (b: ItemType) => ({ ...b, notes: b.comments || '', tags: (b.tags || []).map(Number) });
+const payload = (b: ItemType) => ({ ...b, notes: b.comments || '' });
+const draftPayload = async (b: ItemDraft) => payload({ ...b, tags: await resolveTagIds(b.tags ?? []) });
 async function attempt<T>(job: () => Promise<T>) {
   try {
     return await job();
@@ -20,11 +22,10 @@ async function attempt<T>(job: () => Promise<T>) {
 }
 import {
   CreateUserType,
+  ItemDraft,
+  TagChoice,
   ItemType,
   LoginType,
-  TagFilterType,
-  TagsObjectType,
-  TagType,
   UpdatePasswordType,
   UpdateUsernameType,
   UserType,
@@ -35,13 +36,38 @@ import { preferencesStore } from './preferencesStore.ts';
 class MainStore {
   prefStore: typeof preferencesStore;
   items: ItemType[] = [];
-  tags: TagsObjectType = [];
+  tags: Record<number, Tag> = {};
+  folders: Folder[] = [];
+  get tagsArray() {
+    return Object.values(this.tags).sort((a, b) => a.title.localeCompare(b.title));
+  }
+  get folderChildren() {
+    const children = new Map<number | null, Folder[]>();
+    for (const f of this.folders) {
+      if (!children.has(f.parent)) children.set(f.parent, []);
+      children.get(f.parent).push(f);
+    }
+    for (const list of children.values()) list.sort((a, b) => a.title.localeCompare(b.title));
+    return children;
+  }
+  get folderPaths() {
+    const children = this.folderChildren;
+    const paths = new Map<number, string>();
+    const walk = (parent: number | null, prefix: string) => {
+      for (const f of children.get(parent) || []) {
+        const path = prefix + f.title;
+        paths.set(f.id, path);
+        walk(f.id, path + ' / ');
+      }
+    };
+    walk(null, '');
+    return paths;
+  }
   user: UserType | null = null;
   isAuthRequired = null;
   isSetupRequired = null;
   isSettingsModalOpen: boolean = false;
   preSelectedItemSettingsModal: string | null = null;
-  tagFilter: TagFilterType = null; // Default to null for no tag selected. 'none' for without any tags
   isItemModalOpen: boolean = false;
   modalOpenItemID: number | null = null;
   appInfo: {
@@ -49,7 +75,6 @@ class MainStore {
     latest_version: string | null;
     update_available: boolean | null;
   } | null = null;
-  keepBulkActionsToolbar = false;
 
   constructor(prefStore) {
     this.prefStore = prefStore;
@@ -60,37 +85,6 @@ class MainStore {
   setIsSetupRequired = (val: boolean) => {
     this.isSetupRequired = val;
   };
-  setTagFilter = (val: TagFilterType) => {
-    this.tagFilter = val;
-  };
-
-  get itemListFilters() {
-    const tagFilter = this.tagFilter;
-    const responseOutput = (val: any) => ({
-      tags: val,
-    });
-
-    if (tagFilter === null || tagFilter === 'none') {
-      return responseOutput(tagFilter);
-    }
-
-    if (!this.prefStore.includeNestedTagItems) {
-      return responseOutput([tagFilter]);
-    }
-
-    const selectedTag = this.tags[tagFilter] ?? null;
-    // Tag doesn't exist. This can happen when user manually changes URL to a non existing tag ID or when the selected tag has been deleted since the last load.
-    if (!selectedTag) {
-      return responseOutput([tagFilter]);
-    }
-
-    const childTagIDs = this.tagsArray
-      .filter((tag) => tag.fullPathIDs.startsWith(`${selectedTag.fullPathIDs}/`) && tag.id !== selectedTag.id)
-      .map((tag) => tag.id);
-
-    return responseOutput([selectedTag.id, ...childTagIDs]);
-  }
-
   setUser = (user: UserType) => {
     this.user = user;
   };
@@ -98,42 +92,6 @@ class MainStore {
   unsetUser = () => {
     this.user = null;
   };
-  setTags = (tags: TagsObjectType) => {
-    const renderTagSegment = (tag: TagType) => {
-      let fullPath = '';
-      let fullPathIDs = '';
-      if (tag.parent !== 0) {
-        const parentTag = tags[tag.parent];
-        if (parentTag) {
-          const paths = renderTagSegment(parentTag);
-          fullPath += paths.fullPath + '/';
-          fullPathIDs += paths.fullPathIDs + '/';
-        }
-      }
-      fullPath += tag.title.replaceAll('/', '\\/');
-      fullPathIDs += String(tag.id);
-      return { fullPath, fullPathIDs };
-    };
-
-    for (const tagID in tags) {
-      const tag = tags[tagID];
-      const { fullPath, fullPathIDs } = renderTagSegment(tag);
-      tag.fullPath = fullPath;
-      tag.fullPathIDs = fullPathIDs;
-      tag.pinned = !!tag.pinned;
-    }
-
-    this.tags = tags as TagsObjectType;
-  };
-  get tagsArray() {
-    const tagsArray = Object.values(this.tags) as TagType[];
-
-    tagsArray.sort((a, b) => {
-      return a.fullPath.localeCompare(b.fullPath);
-    });
-
-    return tagsArray;
-  }
   setIsAuthRequired = (val: boolean) => {
     this.isAuthRequired = val;
   };
@@ -162,14 +120,24 @@ class MainStore {
     this.preSelectedItemSettingsModal = val;
   };
   total = 0;
-  counts = { all: 0, untagged: 0, byTag: {} as Record<number, number> };
+  counts = {
+    all: 0,
+    unorganized: 0,
+    byFolder: {} as Record<number, number>,
+    untagged: 0,
+    byTag: {} as Record<number, number>,
+  };
   query = '';
   loaded = false;
   generation = 0;
   fetchTags = () =>
     attempt(async () => {
       const rows = await api<Tag[]>('tags');
-      this.setTags(Object.fromEntries(rows.map((t) => [t.id, { ...t, parent: t.parent ?? 0 }])) as TagsObjectType);
+      this.tags = Object.fromEntries(rows.map((t) => [t.id, t]));
+    });
+  fetchFolders = () =>
+    attempt(async () => {
+      this.folders = await api<Folder[]>('folders');
     });
   fetchItems = (query = this.query) =>
     attempt(async () => {
@@ -187,35 +155,50 @@ class MainStore {
     });
   fetchCounts = () =>
     attempt(async () => {
-      const deep = this.prefStore.includeNestedTagItems;
+      const deep = this.prefStore.includeSubfolderItems;
       const data = await api<typeof this.counts>('counts?deep=' + Number(deep));
-      if (this.prefStore.includeNestedTagItems === deep) this.counts = data;
+      if (this.prefStore.includeSubfolderItems === deep) this.counts = data;
     });
   reload = async () => {
-    await Promise.all([this.fetchItems(), this.fetchCounts(), this.fetchTags()]);
+    await Promise.all([this.fetchItems(), this.fetchCounts(), this.fetchTags(), this.fetchFolders()]);
     return true;
   };
-  createTag = (title: string) =>
+  createTags = (titles: string[]) =>
     attempt(async () => {
-      const t = await api<Tag>('tags', { title });
+      await resolveTagIds(titles.map((title) => 'create:' + title));
       await this.fetchTags();
-      return t.id;
+      return true;
     });
   onDeleteTag = (id: number) =>
     attempt(async () => {
       await api('tags/' + id, {}, 'DELETE');
       return this.reload();
     });
-  patchTag = (id: number, patch: Partial<Tag>) =>
+  renameTag = (id: number, title: string) =>
     attempt(async () => {
-      const t = { ...this.tags[id], ...patch };
-      await api('tags/' + id, { ...t, parent: t.parent || null }, 'PATCH');
+      await api('tags/' + id, { title }, 'PATCH');
       return this.reload();
     });
-  updateTag = (id: number, parent: number, title: string, description: string) =>
-    this.patchTag(id, { parent, title, description });
-  onChangeTagColor = (id: number, color: string) => this.patchTag(id, { color });
-  updateTagPinned = (id: number, pinned: boolean) => this.patchTag(id, { pinned });
+  saveFolder = (data: Omit<Folder, 'id'>, id?: number) =>
+    attempt(async () => {
+      const saved = await api<Folder>(id ? 'folders/' + id : 'folders', data, id ? 'PATCH' : 'POST');
+      const previous = this.folders.find((f) => f.id === saved.id);
+      this.folders = [...this.folders.filter((f) => f.id !== saved.id), saved];
+      if (previous && previous.parent !== saved.parent) await Promise.all([this.fetchCounts(), this.fetchItems()]);
+      return saved;
+    });
+  deleteFolder = (id: number) =>
+    attempt(async () => {
+      await api('folders/' + id, {}, 'DELETE');
+      return this.reload();
+    });
+  moveItems = (ids: number[], folder: number | null) =>
+    attempt(async () => {
+      await api('bookmarks/bulk', { action: 'move', ids, folder });
+      await Promise.all([this.fetchItems(), this.fetchCounts()]);
+      toast.success('Moved to ' + (this.folderPaths.get(folder) ?? 'Unorganized'));
+      return true;
+    });
   deleteItems = (ids: number[]) =>
     attempt(async () => {
       await api('bookmarks/bulk', { ids, action: 'delete' });
@@ -235,28 +218,32 @@ class MainStore {
     newSelectedTagsSome,
   }: {
     itemIds: number[];
-    newSelectedTagsAll: string[];
-    newSelectedTagsSome: string[];
+    newSelectedTagsAll: TagChoice[];
+    newSelectedTagsSome: number[];
   }) =>
     attempt(async () => {
-      for (const b of this.items.filter((b) => itemIds.includes(b.id))) {
-        const tags = [
-          ...newSelectedTagsAll.map(Number),
-          ...b.tags.filter((t) => newSelectedTagsSome.map(Number).includes(t)),
-        ];
+      const common = await resolveTagIds(newSelectedTagsAll);
+      const updates = this.items
+        .filter((b) => itemIds.includes(b.id))
+        .map((b) => ({
+          b,
+          tags: [...new Set([...common, ...b.tags.filter((t) => newSelectedTagsSome.includes(t))])],
+        }));
+      if (updates.some(({ tags }) => tags.length > 50)) throw new Error('A bookmark can have up to 50 tags.');
+      for (const { b, tags } of updates) {
         await api('bookmarks/' + b.id, { ...payload(b), tags }, 'PATCH');
       }
       return this.reload();
     });
-  createItem = (data: ItemType, skip = false) =>
+  createItem = (data: ItemDraft, skip = false) =>
     attempt(async () => {
-      await api('bookmarks', payload(data));
+      await api('bookmarks', await draftPayload(data));
       if (!skip) toast.success('Bookmark saved');
       return this.reload();
     });
-  updateItem = (data: ItemType, id: number, refreshImage: boolean) =>
+  updateItem = (data: ItemDraft, id: number, refreshImage: boolean) =>
     attempt(async () => {
-      await api('bookmarks/' + id, payload(data), 'PATCH');
+      await api('bookmarks/' + id, await draftPayload(data), 'PATCH');
       if (refreshImage && data.image) await api('images/' + id, {}, 'DELETE');
       return this.reload();
     });
@@ -305,12 +292,10 @@ class MainStore {
       this.setIsSettingsModalOpen(false);
       return this.reload();
     });
-  exportBookmarks = (format: string) => attempt(async () => exportData(await api<Tag[]>('tags'), format));
+  exportBookmarks = (format: string) =>
+    attempt(async () => exportData(await api<Tag[]>('tags'), await api<Folder[]>('folders'), format));
   fetchUrlMetadata = (url: string) =>
     attempt(async () => ({ data: await api<Pick<Item, 'title' | 'description' | 'image'>>('metadata', { url }) }));
-  setKeepBulkActionsToolbar = (val: boolean) => {
-    this.keepBulkActionsToolbar = val;
-  };
 }
 
 export const mainStore = new MainStore(preferencesStore);

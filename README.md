@@ -1,63 +1,105 @@
 # Favolink
 
-A private, single-owner bookmark manager. The browser interface uses React, MobX, Vite and TanStack Query. One Hono Worker serves the API alongside static assets. D1 stores the library and full-text index. A private R2 bucket caches previews by image URL.
+Favolink is a private, self-hosted bookmark manager for one person.
 
-## Local setup
+**Author** · [nekomaido](https://github.com/nekomaido)
 
-Use Node.js 24 or newer with npm. From the project root run
+## What changed
+
+Favolink replaces the original PHP backend with a TypeScript API built with Hono. A single Cloudflare Worker serves the React app and API, so you don’t need a PHP server.
+
+- Organize bookmarks in nested folders and use flat tags to filter across folders.
+- Drag to select multiple bookmarks, then move them together or edit their tags in bulk.
+- Search titles, URLs, descriptions and notes with full-text search.
+- Save pages from Chrome with customizable shortcuts and an optional one-click save mode.
+
+## Quick deploy to Cloudflare
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nekomaido/favolink)
+
+For a new library, [enable R2](https://developers.cloudflare.com/r2/get-started/), click the button, and connect your Git account. Choose a new D1 database and R2 bucket. Keep the build and deploy commands set to `npm run build` and `npm run deploy`. Cloudflare creates the resources and the deploy script initializes the database.
+
+**Open the deployed URL immediately and create your account.** The first person to register becomes the owner.
+
+## Tech stack
+
+| Component | Technology |
+| --- | --- |
+| Frontend | React, TypeScript, MobX, Tailwind CSS, Radix UI, dnd kit |
+| API | Hono, TypeScript, Zod |
+| Hosting | Cloudflare Workers and static assets |
+| Database | Cloudflare D1 (SQLite with FTS5 for full-text search) |
+| Preview image cache | Cloudflare R2 |
+| Chrome extension | TypeScript, Manifest V3 |
+| Development and build | Node.js, Vite, Wrangler |
+
+## Run locally
+
+Install Node.js 24 or newer, then run these commands from the project root.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:8787 and create the owner account. Use a password of at least 12 characters. No default credentials are supplied. The SQL file initializes a fresh database and is safe to rerun. There is no upgrade or migration path from the PHP version.
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787/) and create your account. Use at least 12 characters for the password.
 
-Wrangler stores local data under `.wrangler/state`. Keep this directory private. The dev command builds the client once and watches Worker changes. Run `npm run build` after changing the client and reload the page.
+Local data stays in `.wrangler/library`. No Cloudflare account is required. After editing the frontend, run `npm run build` and refresh.
 
-### Chrome extension
+## Manual Cloudflare deployment
 
-The [Favolink Clipper development guide](extension/README.md) covers setup, permissions, keyboard shortcuts and tests. Run `npm run extension:build` and load `extension/dist` as an unpacked extension. Run `npm run extension:dev` to watch extension sources.
+### 1. Connect your account
 
-### Website previews
-
-The dev command starts a loopback-only Node helper for public website previews. It checks the resolved addresses at each redirect and connects to a verified public IP. No per-domain configuration is needed. Use npm run dev so the local helper starts with Wrangler. Use **the download icon beside the URL** in the editor or **Refetch metadata** on selected bookmarks. Manual saves work without network access. Responses are capped at 2 MB. Images load on demand through the authenticated API. The cache budget is 8 GB per installation and covers tracked objects only. It is not an account billing limit.
-
-### Library
-
-- Create tags from the bookmark editor. Use the sidebar tag menu to change colors, pin tags or set a parent. Use page selection for batch actions.
-- Search matches word prefixes in titles, addresses, descriptions and notes. The tag tree filters results independently. Choose 10, 25, 50 or 100 items per page.
-- Settings imports Netscape bookmark HTML, Pocket CSV with url or given_url, and Favolink JSON. Import runs in the open browser tab. Completed records remain if interrupted. Existing URLs are skipped.
-- JSON export preserves bookmark fields and tag relationships. Restoring assigns fresh IDs and timestamps. HTML export is for browser interchange. Neither includes account credentials or cached image bytes.
-
-## Verification
+[Enable R2](https://developers.cloudflare.com/r2/get-started/) and run `npm ci` if you skipped local setup.
 
 ```sh
-npm run check
-npm test
+npx wrangler login
+npx wrangler whoami
 ```
 
-The test command builds the frontend and runs an isolated local Worker on port 18789 using temporary D1 and R2 state. Install Chrome, or set BROWSER_CHANNEL to msedge if Edge is installed. Set API_ONLY=1 to omit browser checks. Mock website responses exercise HTML parsing and R2 without external traffic. The test runner removes its own state after shutdown.
+If you have multiple accounts, set [`CLOUDFLARE_ACCOUNT_ID`](https://developers.cloudflare.com/workers/wrangler/system-environment-variables/) to the target account ID in your shell before continuing.
 
-## Files
+### 2. Set up storage once
 
-| Path | Responsibility |
-| --- | --- |
-| frontend/src | Favolink React views, forms and application state |
-| src | Worker API client, import and export |
-| shared.ts | Shared Zod schemas |
-| server/auth.ts | Setup, authentication, rate limiting and sessions |
-| server/index.ts | Bookmarks, tag tree, search and bulk actions |
-| server/media.ts | Outbound fetch, metadata parsing and cache management |
-| schema.sql | Initial D1 tables, indexes and FTS5 triggers |
-| wrangler.jsonc | Local Worker configuration and binding names |
+**Already deployed?** Check that [wrangler.jsonc](wrangler.jsonc) points to your existing database and bucket, then skip to step 3.
 
-## Visual identity
+For a fresh installation, create a [D1 database](https://developers.cloudflare.com/d1/get-started/) and a [private R2 bucket](https://developers.cloudflare.com/r2/buckets/create-buckets/).
 
-The app and Clipper share [the Favolink vector mark](public/favolink.svg). Run `npm run brand:icons` after editing the SVG, then rebuild the app and extension. The MIT license and original copyright notice are in [LICENSE](LICENSE).
+```sh
+npx wrangler d1 create favolink
+npx wrangler r2 bucket create favolink-images
+```
 
-## Hosting considerations
+The bindings already exist in [wrangler.jsonc](wrangler.jsonc). Decline any prompts to add them again. Replace the all-zero `database_id` in the `DB` binding with the UUID from D1. Keep `IMAGES` pointed at `favolink-images`.
 
-The checked-in D1 identifier is a placeholder. Local work requires no live buckets or databases. For production, provision a database and private bucket, configure the bindings and initialize the schema. Keep the test fixture flag unset. Verify outbound URL policy, password hashing costs and platform quotas on the intended hosting plan before opening access. The CI workflow tests only and does not publish resources.
+Initialize the new remote database with [schema.sql](schema.sql).
 
-**Create your account immediately after deployment.** The first person to complete registration becomes the sole owner. Further registration closes automatically.
+```sh
+npx wrangler d1 execute DB --remote --file=./schema.sql
+```
+
+### 3. Publish or update
+
+```sh
+npm run build
+npx wrangler deploy
+```
+
+**On first deployment, open the URL Wrangler prints and register immediately.** The first person to register becomes the sole owner. Local accounts and bookmarks stay local.
+
+To check the [Worker package](https://developers.cloudflare.com/workers/wrangler/commands/workers/#deploy) without publishing, run `npx wrangler deploy --dry-run` after building.
+
+## Recover your account
+
+Run the command from the project root. It shows your username first. Press Ctrl+C if that’s all you need. To reset access, enter a username and a new password, then confirm. This signs out all devices and keeps your bookmarks, folders, tags and images.
+
+- **Local library** — Run `npm run reset-auth`.
+- **Cloudflare** — Sign in with `npx wrangler login` using an account with D1 write access. Set `CLOUDFLARE_ACCOUNT_ID` and verify the deployed database ID in `wrangler.jsonc`. Run `npm run reset-auth -- --remote` and check the printed account and database IDs before confirming. No redeploy is needed.
+
+If present, the Git-ignored `.wrangler/recovery.json` takes precedence for remote recovery. It uses the same `account_id` and `d1_databases` fields as Wrangler. Update it if you move the library.
+
+## Acknowledgements
+
+Favolink grew out of [Faved](https://github.com/denho/faved) by Denis Dvali.
+
+[MIT license](LICENSE) · [Report a security issue](SECURITY.md)

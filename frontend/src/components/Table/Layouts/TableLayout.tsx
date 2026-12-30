@@ -1,14 +1,17 @@
+import { BookmarkRow } from '@/components/LibraryDrag';
+import { BookmarkCheckbox } from '../Controls/BookmarkCheckbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table.tsx';
 import { flexRender } from '@tanstack/react-table';
 import * as React from 'react';
 import { cn } from '@/lib/utils.ts';
 
-export const TableLayout = ({ table, rows }: { table: any; rows: any[] }) => {
+export const TableLayout = ({ table, rows, rowProps, selecting }) => {
   return (
     <Table className="w-full">
       <TableHeader>
         {table.getHeaderGroups().map((headerGroup) => (
           <TableRow key={headerGroup.id}>
+            {selecting && <TableHead className="w-9" aria-label="Selection" />}
             {headerGroup.headers.map((header) => {
               return (
                 <TableHead key={header.id} className={header.column.columnDef.meta?.class || ''}>
@@ -21,7 +24,18 @@ export const TableLayout = ({ table, rows }: { table: any; rows: any[] }) => {
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
-          <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'} className="onhover-container">
+          <BookmarkRow
+            as={TableRow}
+            key={row.id}
+            {...rowProps(row)}
+            data-state={row.getIsSelected() && 'selected'}
+            className="onhover-container"
+          >
+            {selecting && (
+              <TableCell>
+                <BookmarkCheckbox row={row} />
+              </TableCell>
+            )}
             {row.getVisibleCells().map((cell) => {
               const isPinned = cell.column.columnDef.meta?.isPinned ?? false;
               return (
@@ -37,7 +51,7 @@ export const TableLayout = ({ table, rows }: { table: any; rows: any[] }) => {
                 </TableCell>
               );
             })}
-          </TableRow>
+          </BookmarkRow>
         ))}
       </TableBody>
     </Table>

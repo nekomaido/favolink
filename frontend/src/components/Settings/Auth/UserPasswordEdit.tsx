@@ -1,24 +1,19 @@
-'use client';
-
-import { Button } from '@/components/ui/button.tsx';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card.tsx';
-import { Input } from '@/components/ui/input.tsx';
 import { useContext } from 'react';
-import { StoreContext } from '@/store/storeContext.ts';
-import z from 'zod';
-import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form.tsx';
-import { Spinner } from '@/components/ui/spinner.tsx';
+import { useForm } from 'react-hook-form';
+import z from 'zod';
+import { Button } from '@/components/ui/button';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import { StoreContext } from '@/store/storeContext';
 
+const password = z.string().min(12, { message: 'Password must be at least 12 characters.' });
 const formSchema = z
-  .object({current:z.string().min(1),
-    password: z.string().min(12, {
-      message: 'Password must be at least 12 characters.',
-    }),
-    confirm_password: z.string().min(12, {
-      message: 'Password must be at least 12 characters.',
-    }),
+  .object({
+    current: z.string().min(1),
+    password,
+    confirm_password: password,
   })
   .refine((data) => data.password === data.confirm_password, {
     message: "Passwords don't match",
@@ -27,66 +22,71 @@ const formSchema = z
 
 export function UserPasswordEdit() {
   const store = useContext(StoreContext);
-
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: {current:'',
-      password: '',
-      confirm_password: '',
-    },
+    defaultValues: { current: '', password: '', confirm_password: '' },
   });
 
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    const success = await store.updatePassword(values);
-    if (success) {
-      form.reset();
-    }
-    return success;
+  const submit = async (values: z.infer<typeof formSchema>) => {
+    if (await store.updatePassword(values)) form.reset();
   };
 
   return (
-    <Card>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-          <CardHeader>
-            <CardTitle className="text-lg">Change Password</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4"><label>Current password<Input type="password" autoComplete="current-password" required {...form.register('current')}/></label>
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Password</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="Password" autoComplete="new-password" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="confirm_password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Confirm Password</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="Confirm Password" autoComplete="new-password" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </CardContent>
-          <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting && <Spinner />}
-              Change Password
-            </Button>
-          </CardFooter>
-        </form>
-      </Form>
-    </Card>
+    <Form {...form}>
+      <form aria-label="Change password" onSubmit={form.handleSubmit(submit)} className="grid gap-4">
+        <h3 className="font-semibold tracking-tight">Change password</h3>
+        <FormField
+          control={form.control}
+          name="current"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Current password</FormLabel>
+              <FormControl>
+                <Input type="password" autoComplete="current-password" required {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>New password</FormLabel>
+                <FormControl>
+                  <Input
+                    type="password"
+                    placeholder="At least 12 characters"
+                    autoComplete="new-password"
+                    required
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="confirm_password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Confirm new password</FormLabel>
+                <FormControl>
+                  <Input type="password" autoComplete="new-password" required {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+        <Button type="submit" className="justify-self-end" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting && <Spinner />}
+          Change password
+        </Button>
+      </form>
+    </Form>
   );
 }

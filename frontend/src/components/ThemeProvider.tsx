@@ -29,10 +29,14 @@ export function ThemeProvider({ children, defaultTheme, storageKey, ...props }: 
     root.classList.remove('light', 'dark');
 
     if (theme === 'system') {
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-
-      root.classList.add(systemTheme);
-      return;
+      const system = window.matchMedia('(prefers-color-scheme: dark)');
+      const sync = () => {
+        root.classList.toggle('dark', system.matches);
+        root.classList.toggle('light', !system.matches);
+      };
+      sync();
+      system.addEventListener('change', sync);
+      return () => system.removeEventListener('change', sync);
     }
 
     root.classList.add(theme);

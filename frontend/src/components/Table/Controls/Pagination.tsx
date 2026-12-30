@@ -19,7 +19,7 @@ export function Pagination<TData>({ table }: DataTablePaginationProps<TData>) {
   const rowCount = table.getRowCount();
 
   return (
-    <div className="flex flex-col gap-5 p-4">
+    <div data-pagination className="flex flex-col gap-5 p-4">
       <div className="text-muted-foreground flex-1/5 text-center text-sm">
         {rowCount} item{rowCount !== 1 ? 's' : ''} total
       </div>

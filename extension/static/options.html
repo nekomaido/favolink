@@ -5,42 +5,122 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Favolink Clipper · Settings</title>
     <link rel="icon" href="icon-32.png" />
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
     <main>
       <header>
-        <img alt="" width="32" height="32" src="icon-32.png" />Favolink Clipper
+        <img alt="" width="24" height="24" src="icon-48.png" />
+        Favolink Clipper
       </header>
-      <h1>Connect your library</h1>
-      <p>
-        Use the same address and Chrome profile you use to sign in to Favolink.
-      </p>
       <form>
-        <label for="origin">Favolink address</label>
-        <input
-          id="origin"
-          type="url"
-          placeholder="https://favolink.example.com"
-          required
-          autocomplete="off"
-        />
-        <label class="row"
-          ><input type="checkbox" id="quick" /> Save in one click</label
-        >
-        <p>
-          Normally the toolbar opens the bookmark editor. One-click mode saves
-          immediately and requests access to your Favolink host. Press
-          <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> to review tags and
-          notes first.
-        </p>
+        <div class="fields">
+          <div>
+            <h1>Connect your library</h1>
+            <p>
+              Use the address where you sign in to Favolink in this Chrome
+              profile.
+            </p>
+          </div>
+          <div class="field">
+            <label for="origin">Favolink address</label>
+            <input
+              id="origin"
+              type="url"
+              placeholder="https://favolink.example.com"
+              required
+              autocomplete="off"
+            />
+          </div>
+          <div class="field">
+            <label class="row">
+              <input type="checkbox" id="quick" aria-describedby="quick-hint" />
+              Save in one click
+            </label>
+            <p id="quick-hint">
+              Skip the editor and save directly to your library. Chrome will ask
+              for access to your Favolink site.
+            </p>
+          </div>
+          <div id="destination" class="field" hidden>
+            <label for="folder">Default folder</label>
+            <div class="select">
+              <select id="folder" aria-describedby="hint">
+                <option value="">Unorganized</option>
+              </select>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+            <p id="hint">
+              Save settings to load folders from your signed-in library.
+            </p>
+          </div>
+          <section class="field" aria-labelledby="keys-title">
+            <strong id="keys-title">Keyboard shortcuts</strong>
+            <p>
+              Click Record and press a combination with Ctrl, Alt or Command and
+              a letter or number.
+            </p>
+            <div class="shortcut">
+              <span>Save bookmark</span>
+              <button
+                type="button"
+                id="saveKey"
+                aria-label="Record save shortcut"
+              >
+                Record
+              </button>
+              <button
+                type="button"
+                data-clear="saveKey"
+                aria-label="Clear save shortcut"
+              >
+                Clear
+              </button>
+            </div>
+            <div class="shortcut">
+              <span>Always open editor</span>
+              <button
+                type="button"
+                id="reviewKey"
+                aria-label="Record editor shortcut"
+              >
+                Record
+              </button>
+              <button
+                type="button"
+                data-clear="reviewKey"
+                aria-label="Clear editor shortcut"
+              >
+                Clear
+              </button>
+            </div>
+            <p id="keyHint" aria-live="polite">
+              Custom shortcuts need access to web pages. Save settings and
+              reload open tabs to use them.
+            </p>
+            <div class="shortcut">
+              <span>Chrome shortcuts</span>
+              <button type="button" id="manageKeys">Customize in Chrome</button>
+            </div>
+            <p id="nativeKeys"></p>
+          </section>
+        </div>
         <footer>
-          <button>Save settings</button
-          ><a id="open" target="_blank" rel="noreferrer">Open Favolink ↗</a>
+          <a id="open" target="_blank" rel="noreferrer">
+            Open Favolink
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 17 17 7M7 7h10v10" />
+            </svg>
+          </a>
+          <button type="submit">Save settings</button>
         </footer>
         <output aria-live="polite"></output>
       </form>
     </main>
+    <script src="shortcut-key.js"></script>
     <script type="module" src="options.js"></script>
   </body>
 </html>

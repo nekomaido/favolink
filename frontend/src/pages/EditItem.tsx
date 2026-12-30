@@ -16,7 +16,7 @@ export const EditItem = observer(() => {
 
   useEffect(() => {
     const loadData = async () => {
-      await Promise.all([store.fetchItems('id='+itemID),store.fetchTags()]);
+      await Promise.all([store.fetchItems('id=' + itemID), store.fetchTags(), store.fetchFolders()]);
       setIsLoading(false);
     };
 

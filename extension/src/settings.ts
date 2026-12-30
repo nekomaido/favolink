@@ -23,9 +23,17 @@ export function hostPattern(origin: string) {
   return u.protocol + "//" + u.hostname + "/*";
 }
 export async function settings() {
-  const { origin, quick } = await chrome.storage.local.get({
+  const { origin, quick, folder } = await chrome.storage.local.get({
     origin: defaultOrigin,
     quick: false,
+    folder: null,
   });
-  return { origin: validateOrigin(String(origin)), quick: quick === true };
+  return {
+    origin: validateOrigin(String(origin)),
+    quick: quick === true,
+    folder:
+      typeof folder === "number" && Number.isSafeInteger(folder) && folder > 0
+        ? folder
+        : null,
+  };
 }

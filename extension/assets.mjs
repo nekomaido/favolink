@@ -1,8 +1,10 @@
 import { copyFileSync, mkdirSync, readdirSync, watch } from "node:fs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
+const theme = "../frontend/src/theme.css";
 function assets() {
   mkdirSync("dist", { recursive: true });
+  copyFileSync(theme, "dist/theme.css");
   for (const f of readdirSync("static"))
     copyFileSync("static/" + f, "dist/" + f);
   for (const [size, file] of Object.entries({
@@ -21,6 +23,7 @@ function assets() {
 assets();
 if (process.argv.includes("--watch")) {
   const watcher = watch("static", assets);
+  const themeWatcher = watch(theme, assets);
   const compiler = spawn(
     process.execPath,
     [
@@ -33,6 +36,7 @@ if (process.argv.includes("--watch")) {
   );
   compiler.once("exit", (code) => {
     watcher.close();
+    themeWatcher.close();
     process.exitCode = code ?? 1;
   });
 }

@@ -11,7 +11,7 @@ export const BrowserExtension = () => {
           <IconPuzzle className="text-muted-foreground h-6 w-6" />
         </div>
         <div className="flex flex-1 flex-col gap-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <CardTitle className="text-lg">Browser Extension</CardTitle>
             <Badge variant="secondary" className="font-normal">
               Chrome

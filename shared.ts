@@ -22,18 +22,16 @@ export const bookmark = z.object({
   description: z.string().max(4000).default(""),
   notes: z.string().max(10000).default(""),
   image: web.or(z.literal("")).default(""),
+  folder: id.nullable().default(null),
   tags: z.array(id).max(50).default([]),
 });
-export const tag = z.object({
-  title: z.string().trim().min(1).max(100),
+const title = z.string().trim().min(1).max(100);
+export const tag = z.object({ title });
+export const folder = z.object({
+  title,
   parent: id.nullable().default(null),
-  color: z
-    .string()
-    .regex(/^(#[0-9a-f]{6}|gray|green|red|yellow|aqua|white|black)$/i)
-    .default("gray"),
-  pinned: z.boolean().default(false),
-  description: z.string().max(500).default(""),
 });
+export type Folder = z.infer<typeof folder> & { id: number };
 export type Tag = z.infer<typeof tag> & { id: number };
 export type Item = z.infer<typeof bookmark> & {
   id: number;

@@ -4,7 +4,6 @@ import * as React from 'react';
 import { startTransition, useContext, useEffect, useMemo, useState } from 'react';
 import {
   type ColumnDef,
-  type ColumnFiltersState,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -14,17 +13,17 @@ import {
   type VisibilityState,
 } from '@tanstack/react-table';
 import { StoreContext } from '@/store/storeContext.ts';
+import { useBookmarkMarquee } from '@/hooks/useBookmarkMarquee';
 import { Search } from '../components/Table/Controls/Search.tsx';
 import { observer } from 'mobx-react-lite';
 import { Sorter } from '../components/Table/Controls/Sorter.tsx';
 import { Pagination } from '../components/Table/Controls/Pagination.tsx';
 import { CardsLayout } from '../components/Table/Layouts/CardsLayout.tsx';
 import { PreviewImage } from '@/components/Table/Fields/PreviewImage.tsx';
-import { ItemType, LayoutType, TagFilterType } from '@/lib/types.ts';
+import { ItemType, LayoutType } from '@/lib/types.ts';
 import { ItemsActions } from '@/components/Table/Fields/ItemActions.tsx';
 import Loading from '@/layouts/Loading.tsx';
 import {
-  cn,
   getSavedLayoutColumnVisibilityPreference,
   getSavedLayoutPreference,
   saveLayoutColumnVisibilityPreference,
@@ -43,44 +42,35 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx';
 import { Button } from '@/components/ui/button.tsx';
-import { PlusIcon, Settings2 } from 'lucide-react';
+import { PlusIcon, LayoutGrid, Folder, SquareDashedMousePointer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dashboard } from '@/layouts/Dashboard.tsx';
-import { Checkbox } from '@/components/ui/checkbox.tsx';
 import { BulkActionControls } from '@/components/Table/Controls/BulkActionControls.tsx';
 import { useUrlState } from '@/hooks/useUrlState.ts';
 import { useItemListState } from '@/hooks/useItemListState.ts';
 import { SidebarToggler } from '@/components/Sidebar/SidebarToggler.tsx';
+import { FolderBreadcrumb } from '@/components/Sidebar/FolderBreadcrumb';
+
+import { ActiveFilters } from '@/components/Sidebar/TagFilter';
+import { LibraryDrag } from '@/components/LibraryDrag';
+import { bookmarkRow } from '@/lib/drag';
+const FolderLink = observer(({ id }: { id: number }) => {
+  const store = useContext(StoreContext);
+  const { selectFolder } = useItemListState();
+  const path = store.folderPaths.get(id);
+  return path ? (
+    <button
+      className="text-muted-foreground hover:text-foreground inline-flex max-w-full items-center gap-1.5 text-xs"
+      aria-label={'Open folder ' + path}
+      onClick={() => selectFolder(id)}
+    >
+      <Folder className="size-3.5 shrink-0" />
+      <span className="truncate">{path}</span>
+    </button>
+  ) : null;
+});
 
 const columns: ColumnDef<ItemType>[] = [
-  {
-    id: 'select',
-    header: ({ table }) => (
-      <Checkbox
-        checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() ? 'indeterminate' : false)}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
-        className={cn(
-          'onhover-visible bg-primary-foreground',
-          table.getIsAllPageRowsSelected() || table.getIsSomePageRowsSelected() ? 'opacity-100!' : ''
-        )}
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
-        className={cn(
-          'onhover-visible bg-primary-foreground dark:bg-primary-foreground',
-          row.getIsSelected() ? 'opacity-100!' : ''
-        )}
-      />
-    ),
-    enableSorting: false,
-    enableHiding: false,
-    meta: { isAction: true },
-  },
   {
     accessorKey: 'image',
     header: 'Image',
@@ -88,7 +78,7 @@ const columns: ColumnDef<ItemType>[] = [
     enableHiding: true,
     cell: ({ row }) => {
       const imageURL = row.getValue('image') as string;
-      return imageURL && <PreviewImage imageUrl={imageURL} item={row.original} />;
+      return imageURL && <PreviewImage imageUrl={imageURL} item={row.original} inline />;
     },
   },
   {
@@ -111,11 +101,18 @@ const columns: ColumnDef<ItemType>[] = [
     cell: ({ row }) => {
       const value = row.getValue('url') as string;
       return (
-        <a className="underline" href={value} target="_blank" rel="noopener noreferrer">
+        <a draggable={false} className="underline" href={value} target="_blank" rel="noopener noreferrer">
           {value}
         </a>
       );
     },
+  },
+  {
+    accessorKey: 'folder',
+    header: 'Folder',
+    enableSorting: false,
+    enableHiding: true,
+    cell: ({ row }) => <FolderLink id={row.original.folder} />,
   },
   {
     accessorKey: 'tags',
@@ -124,16 +121,6 @@ const columns: ColumnDef<ItemType>[] = [
     enableHiding: true,
     meta: { class: 'min-w-xs' },
 
-    filterFn: (row, columnId, filterValue: number[] | 'none' | null) => {
-      if (filterValue === null) {
-        return true;
-      }
-      const tagIDs = row.getValue('tags') as number[];
-      if (filterValue === 'none') {
-        return tagIDs.length === 0;
-      }
-      return tagIDs.some((val) => filterValue.includes(val));
-    },
     cell: ({ row }) => {
       const tagIDs = row.getValue('tags') as number[];
       if (tagIDs.length === 0) {
@@ -185,6 +172,8 @@ const columns: ColumnDef<ItemType>[] = [
   },
 ];
 
+const cardColumns = columns.filter((column) => !('accessorKey' in column && column.accessorKey === 'folder'));
+
 const Table: React.FC = observer(() => {
   const store = React.useContext(StoreContext);
 
@@ -194,29 +183,11 @@ const Table: React.FC = observer(() => {
   const sortByParam = useMemo(() => searchParams.get('sort') ?? 'created_at', [searchParams]);
   const isSortOrderDescParam = useMemo(() => searchParams.get('order') !== 'asc', [searchParams]);
   const searchKeywordParam = useMemo(() => searchParams.get('search') ?? '', [searchParams]);
-  const tagFilterParam = useMemo<TagFilterType>(() => {
-    const value = searchParams.get('tag');
-    if (value === 'none') {
-      return value;
-    }
-    if (value === null) {
-      return null;
-    }
-    const numValue = Number(value);
-    return isNaN(numValue) ? null : numValue;
-  }, [searchParams]);
-
-  const [globalFilter, setGlobalFilter] = React.useState<string>(searchKeywordParam);
-
-  const tagColumnFilter = store.itemListFilters.tags;
-
-  const columnFilters: ColumnFiltersState = [
-    {
-      id: 'tags',
-      value: tagColumnFilter,
-    },
-  ];
+  const { folder, tagQuery } = useItemListState();
+  const [globalFilter, setGlobalFilter] = useState(searchKeywordParam);
+  const [selecting, setSelecting] = useState(false);
   const [rowSelection, setRowSelection] = React.useState({});
+  const marquee = useBookmarkMarquee(rowSelection, selecting, setRowSelection, setSelecting);
   const [layout, setLayout] = useState<LayoutType>(getSavedLayoutPreference());
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(
     getSavedLayoutColumnVisibilityPreference(layout)
@@ -232,10 +203,10 @@ const Table: React.FC = observer(() => {
     },
   ]);
   const [columnOrder, setColumnOrder] = useState<string[]>([
-    'select',
     'image',
     'title',
     'url',
+    'folder',
     'tags',
     'description',
     'comments',
@@ -324,18 +295,6 @@ const Table: React.FC = observer(() => {
   }, [sortByParam, isSortOrderDescParam]);
   // ^ Sorting
 
-  // Tag >
-  const { setTagFilter } = useItemListState();
-  // Update state from navigation changes
-  useEffect(() => {
-    if (store.tagFilter === tagFilterParam) {
-      return;
-    }
-
-    setTagFilter(tagFilterParam, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tagFilterParam]);
-  // ^ Tag
   /**
    * End of state and URL syncing
    */
@@ -345,18 +304,50 @@ const Table: React.FC = observer(() => {
     setColumnVisibility(savedColumnVisibility);
   }, [layout]);
 
-
- const deep=store.prefStore.includeNestedTagItems
- useEffect(()=>{store.fetchCounts()},[deep,store])
- useEffect(()=>{
- const sort=sortByParam==='created_at'?(isSortOrderDescParam?'newest':'oldest'):sortByParam==='updated_at'?(isSortOrderDescParam?'updated':'updatedAsc'):sortByParam+(isSortOrderDescParam?'Desc':'')
- const query=new URLSearchParams({sort,q:searchKeywordParam,limit:String(pageSizeParam),offset:String(pageIndexParam*pageSizeParam),filter:String(tagFilterParam==='none'?-1:tagFilterParam||0),deep:String(Number(deep))})
- store.fetchItems(query.toString())
- },[sortByParam,isSortOrderDescParam,searchKeywordParam,pageSizeParam,pageIndexParam,tagFilterParam,deep,store])
- const table = useReactTable({
- manualFiltering:true, manualPagination:true,manualSorting:true,rowCount:store.total,
+  const deep = store.prefStore.includeSubfolderItems;
+  useEffect(() => {
+    store.fetchCounts();
+  }, [deep, store]);
+  useEffect(() => {
+    const sort =
+      sortByParam === 'created_at'
+        ? isSortOrderDescParam
+          ? 'newest'
+          : 'oldest'
+        : sortByParam === 'updated_at'
+          ? isSortOrderDescParam
+            ? 'updated'
+            : 'updatedAsc'
+          : sortByParam + (isSortOrderDescParam ? 'Desc' : '');
+    const query = new URLSearchParams({
+      sort,
+      q: searchKeywordParam,
+      limit: String(pageSizeParam),
+      offset: String(pageIndexParam * pageSizeParam),
+      folder: String(folder),
+      tags: tagQuery,
+      deep: String(Number(deep)),
+    });
+    store.fetchItems(query.toString());
+  }, [
+    sortByParam,
+    isSortOrderDescParam,
+    searchKeywordParam,
+    pageSizeParam,
+    pageIndexParam,
+    folder,
+    tagQuery,
+    deep,
+    store,
+  ]);
+  const table = useReactTable({
+    manualFiltering: true,
+    manualPagination: true,
+    manualSorting: true,
+    rowCount: store.total,
+    getRowId: (row) => String(row.id),
     data: store.items,
-    columns,
+    columns: layout === 'cards' ? cardColumns : columns,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -370,7 +361,7 @@ const Table: React.FC = observer(() => {
     autoResetPageIndex: false,
     state: {
       sorting,
-      columnFilters,
+
       columnOrder,
       columnVisibility,
       rowSelection,
@@ -386,16 +377,20 @@ const Table: React.FC = observer(() => {
   useEffect(() => {
     startTransition(() => {
       table.resetRowSelection();
-      store.setKeepBulkActionsToolbar(false);
+      setSelecting(false);
     });
-  }, [globalFilter, sorting, pagination, store.tagFilter, table, store]);
+  }, [globalFilter, sorting, pagination, folder, tagQuery, table, store]);
 
   useEffect(() => {
-    if (store.loaded && table.getState().pagination.pageIndex > 0 && table.getState().pagination.pageIndex >= table.getPageCount()) {
+    if (
+      store.loaded &&
+      table.getState().pagination.pageIndex > 0 &&
+      table.getState().pagination.pageIndex >= table.getPageCount()
+    ) {
       table.lastPage();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table.getPageCount(),store.loaded]);
+  }, [table.getPageCount(), store.loaded]);
 
   const updateSorting = (columnId: string, isDesc: boolean, skipURLUpdate: boolean = false) => {
     setSorting([
@@ -443,52 +438,119 @@ const Table: React.FC = observer(() => {
     saveLayoutColumnVisibilityPreference(layout, newVisibility);
   };
 
+  const selection = table.getFilteredSelectedRowModel().rows.map((row) => row.original);
+  const exitSelection = () => {
+    table.resetRowSelection();
+    setSelecting(false);
+  };
+  const allSelected = table.getIsAllPageRowsSelected();
+  useEffect(() => {
+    if (!selecting) return;
+    const shortcuts = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        document.querySelector('[data-dragging], [role="dialog"], [role="alertdialog"], [role="menu"]')
+      )
+        return;
+      if ((event.target as Element)?.closest('input,textarea,[contenteditable=true]')) return;
+      if (event.key === 'Escape') {
+        table.resetRowSelection();
+        setSelecting(false);
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+        event.preventDefault();
+        table.toggleAllPageRowsSelected(true);
+      }
+    };
+    document.addEventListener('keydown', shortcuts);
+    return () => document.removeEventListener('keydown', shortcuts);
+  }, [selecting, table]);
+  const rowProps = (row) => bookmarkRow(row, selection, store.openItemEditModal, selecting);
   const layouts: Record<LayoutType, React.ReactNode> = {
-    list: <ListLayout rows={currentRows} />,
-    cards: <CardsLayout rows={currentRows} />,
-    table: <TableLayout table={table} rows={currentRows} />,
+    list: <ListLayout rows={currentRows} rowProps={rowProps} selecting={selecting} />,
+    cards: <CardsLayout rows={currentRows} rowProps={rowProps} selecting={selecting} />,
+    table: <TableLayout table={table} rows={currentRows} rowProps={rowProps} selecting={selecting} />,
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="bg-background sticky top-0 z-50 flex h-14 w-full items-center gap-1.5 border-b px-4 backdrop-blur-sm group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
-        <SidebarToggler />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline">
-              <Settings2 className="h-4 w-4" />
-              <span className="hidden @xl/main:inline-block">View</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-40">
-            <DropdownMenuLabel>Layout</DropdownMenuLabel>
-            <div className="mx-1 mb-3">
-              <LayoutSelector layout={layout} onChange={updateLayout} />
-            </div>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Visible fields</DropdownMenuLabel>
-            <FieldToggler columns={visibilityToggleColumns} onChange={updateColumnVisibility} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+    <div className="relative flex h-full flex-col">
+      <header className="bg-background sticky top-0 z-50 flex min-h-14 w-full items-center gap-1 border-b px-2 backdrop-blur-sm @2xl/main:gap-1.5 @2xl/main:px-4 @3xl/main:grid @3xl/main:grid-cols-[1fr_min(48%,48rem)_1fr] group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
+        <div className="flex min-w-0 items-center gap-1 @max-3xl/main:shrink-0 @max-md/main:[&>[data-slot=separator]]:hidden">
+          <SidebarToggler />
+          <FolderBreadcrumb />
+        </div>
         <Search table={table} globalFilter={globalFilter} />
-        <Sorter
-          selectedSortColumn={sorting[0]?.id}
-          isDesc={sorting[0]?.desc}
-          onChange={updateSorting}
-          columns={sortableColumns}
-        />
-        <Button
-          variant="default"
-          onClick={() => {
-            store.openItemCreateModal();
-          }}
-        >
-          <PlusIcon />
-          <span className="hidden @xl/main:inline-block">Add</span>
-        </Button>
+        <div className="flex shrink-0 items-center justify-end gap-1 @2xl/main:gap-1.5 @max-md/main:[&>button]:px-2!">
+          <Button
+            variant={selecting ? 'secondary' : 'outline'}
+            size="icon"
+            aria-label="Select bookmarks"
+            aria-pressed={selecting}
+            title={selecting ? 'Exit selection' : 'Select bookmarks'}
+            disabled={!currentRows.length && !selecting}
+            onClick={() => (selecting ? exitSelection() : setSelecting(true))}
+          >
+            <SquareDashedMousePointer />
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button aria-label="Layout" title="Layout" size="icon" variant="outline">
+                <LayoutGrid />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-40">
+              <DropdownMenuLabel>Layout</DropdownMenuLabel>
+              <div className="mx-1 mb-3">
+                <LayoutSelector layout={layout} onChange={updateLayout} />
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Visible fields</DropdownMenuLabel>
+              <FieldToggler columns={visibilityToggleColumns} onChange={updateColumnVisibility} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {selecting && (
+            <Button
+              variant="outline"
+              title="Select or clear this page"
+              onClick={() => table.toggleAllPageRowsSelected(!allSelected)}
+            >
+              {allSelected ? 'Clear all' : 'Select all'}
+            </Button>
+          )}
+          {!selecting && (
+            <>
+              <Sorter
+                selectedSortColumn={sorting[0]?.id}
+                isDesc={sorting[0]?.desc}
+                onChange={updateSorting}
+                columns={sortableColumns}
+              />
+              <Button
+                aria-label="Add"
+                title="Add bookmark"
+                size="icon"
+                variant="default"
+                onClick={() => {
+                  store.openItemCreateModal();
+                }}
+              >
+                <PlusIcon />
+              </Button>
+            </>
+          )}
+        </div>
       </header>
+      <ActiveFilters />
 
-      <div className="h-full overflow-x-clip overflow-y-scroll">
+      <div
+        className="relative h-full overflow-x-clip overflow-y-scroll"
+        onPointerDown={currentRows.length ? marquee.start : undefined}
+      >
+        <div
+          ref={marquee.box}
+          aria-hidden="true"
+          data-marquee
+          className="pointer-events-none absolute z-30 hidden rounded-sm border border-indigo-500 bg-indigo-500/15"
+        />
         {currentRows.length > 0 ? (
           <div className={`flex h-full flex-col justify-between gap-5 item-list--${layout}`}>
             {layouts[layout]}
@@ -497,8 +559,8 @@ const Table: React.FC = observer(() => {
         ) : (
           <div className="text-muted-foreground flex h-full items-center justify-center text-lg">No items.</div>
         )}
-        <BulkActionControls table={table} rowSelection={rowSelection} />
       </div>
+      <BulkActionControls table={table} onClose={exitSelection} />
     </div>
   );
 });
@@ -509,7 +571,7 @@ export const ItemList = () => {
   const [isLoading, setIsLoading] = useState(true);
   useEffect(() => {
     const loadData = async () => {
-      await store.fetchTags();
+      await Promise.all([store.fetchTags(), store.fetchFolders()]);
       setIsLoading(false);
     };
 
@@ -521,8 +583,10 @@ export const ItemList = () => {
   }
 
   return (
-    <Dashboard>
-      <Table />
-    </Dashboard>
+    <LibraryDrag>
+      <Dashboard>
+        <Table />
+      </Dashboard>
+    </LibraryDrag>
   );
 };

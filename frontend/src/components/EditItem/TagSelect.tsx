@@ -1,234 +1,144 @@
-'use client';
-
-import * as React from 'react';
-import { useContext, useEffect, useMemo } from 'react';
-import { Button } from '@/components/ui/button.tsx';
+import { useContext, useId, useState } from 'react';
 import { observer } from 'mobx-react-lite';
-import { StoreContext } from '@/store/storeContext.ts';
-import {
-  Combobox,
-  ComboboxChip,
-  ComboboxChips,
-  ComboboxChipsInput,
-  ComboboxContent,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxSeparator,
-  ComboboxValue,
-  useComboboxAnchor,
-} from '@/components/ui/combobox';
-import { IconPlus } from '@tabler/icons-react';
-import { Kbd } from '@/components/ui/kbd.tsx';
-import { TagPath } from '@/components/EditItem/TagPath.tsx';
-import { ArrowDownLeft } from 'lucide-react';
-import { normalizeQuery } from '@/lib/utils.ts';
+import { Plus } from 'lucide-react';
+import { StoreContext } from '@/store/storeContext';
+import type { TagChoice } from '@/lib/types';
+import { TagsInput, TagsInputInput, TagsInputItem, TagsInputList } from '@/components/ui/tags-input';
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 
 export const TagSelect = observer(
-  ({
-    isMultiple,
-    onChange,
-    selectedTagIDs,
-    excludedTagIDs,
-  }: {
-    isMultiple: boolean;
-    onChange: (values: number[] | number) => void;
-    selectedTagIDs: number[];
-    excludedTagIDs: number[];
-  }) => {
-    const anchor = useComboboxAnchor();
+  ({ value, onChange }: { value: TagChoice[]; onChange: (ids: TagChoice[]) => void }) => {
     const store = useContext(StoreContext);
-    const tags = useMemo(() => {
-      return store.tagsArray
-        .map((t) => {
-          return {
-            value: t.id,
-            color: t.color,
-            // Append "/" to continue display parent item when child item is created
-            label: t.fullPath + '/',
-            lowercase: t.fullPath.toLowerCase(),
-          };
-        })
-        .filter((t) => !excludedTagIDs.includes(t.value));
-    }, [store.tagsArray, excludedTagIDs]);
-
-    const preselectedTags = useMemo(
-      () => tags.filter((t) => selectedTagIDs.includes(t.value)),
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      []
-    );
-    const firstItemRef = React.useRef(null);
-
-    const [query, setQuery] = React.useState(() => {
-      if (isMultiple) {
-        return '';
-      }
-      return preselectedTags[0]?.label?.replace(/\/$/, '') ?? '';
-    });
-
-    const normalizedQuery = normalizeQuery(query);
-    const lowerCaseQuery = normalizedQuery.toLowerCase();
-    const exactQueryMatchExists = useMemo(
-      () => tags.some((t) => t.lowercase === lowerCaseQuery),
-      [tags, lowerCaseQuery]
-    );
-
-    const comboboxItems = useMemo(
-      () =>
-        normalizedQuery.length > 0 && !exactQueryMatchExists
-          ? [
-              {
-                creatable: true,
-                value: `create:${normalizedQuery}`,
-                label: query,
-              },
-              ...tags,
-            ]
-          : tags,
-      [tags, normalizedQuery, query, exactQueryMatchExists]
-    );
-
-    const highlightedItemRef = React.useRef(undefined);
-
-    const autocomplete = (label) => {
-      setQuery(label.replace(/\/$/, ''));
-
-      firstItemRef.current?.dispatchEvent(
-        new MouseEvent('mousemove', {
-          bubbles: true,
-        })
-      );
+    const [query, setQuery] = useState('');
+    const [highlight, setHighlight] = useState(0);
+    const listId = useId();
+    const names = value.map((v) => (typeof v === 'number' ? (store.tags[v]?.title ?? String(v)) : v.slice(7)));
+    const selected = new Set(names.map((name) => name.toLowerCase()));
+    const available = new Map(store.tagsArray.map((tag) => [tag.title.toLowerCase(), tag.id]));
+    const title = query.trim();
+    const search = title.toLowerCase();
+    const create = !!title && !available.has(search) && !selected.has(search);
+    const suggestions =
+      title && value.length < 50
+        ? store.tagsArray
+            .filter((t) => t.title.toLowerCase().includes(search) && !selected.has(t.title.toLowerCase()))
+            .slice(0, 8)
+            .map((t) => t.title)
+        : [];
+    if (create && value.length < 50) suggestions.unshift(title);
+    const changeQuery = (text: string) => {
+      setQuery(text);
+      setHighlight(0);
     };
-
-    useEffect(() => {
-      if (store.tagsArray.length > 0) {
-        return;
+    const update = (labels: string[]) => {
+      const choices = new Map<string, TagChoice>();
+      for (const label of labels) {
+        const clean = label.trim();
+        if (!clean || clean.length > 100 || choices.size === 50) continue;
+        const key = clean.toLowerCase();
+        const previous = names.indexOf(clean);
+        choices.set(key, previous >= 0 ? value[previous] : (available.get(key) ?? 'create:' + clean));
       }
-      store.fetchTags();
-    }, [store]);
-
-    const onKeyDownCapture = (e) => {
-      if (e.key === 'Tab' && highlightedItemRef.current) {
-        autocomplete(highlightedItemRef.current.label);
-        // e.stopPropagation();
-        e.preventDefault();
-      }
-      // For case when Enter is pressed when there is some text in input and no item is highlighted in list, we want to prevent form submission and/or text clearance in input, so user can continue typing or choose to create new tag with that text
-      if (isMultiple && e.key === 'Enter' && query.length > 0 && !highlightedItemRef.current) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
+      onChange([...choices.values()]);
+      changeQuery('');
     };
-
-    const ContentNode = (
-      <ComboboxContent anchor={anchor}>
-        <ComboboxList onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
-          {(tag, index) => (
-            <React.Fragment key={tag.value}>
-              <ComboboxItem key={tag.value} value={tag} className="group" ref={index === 0 ? firstItemRef : null}>
-                {tag.creatable ? (
-                  <>
-                    <IconPlus />
-                    Create new tag: "{normalizeQuery(tag.label)}"
-                  </>
-                ) : (
-                  <>
-                    <TagPath tag={tag} />
-                    <Button
-                      variant="ghost"
-                      title="Autocomplete"
-                      size="xs"
-                      className="bg-primary-foreground hover:bg-primary-foreground/50 invisible ms-auto flex items-center transition-none group-data-highlighted:visible pointer-coarse:visible"
-                      onClick={(e) => {
-                        autocomplete(tag.label);
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                    >
-                      <ArrowDownLeft /> <Kbd className="pointer-coarse:hidden">Tab</Kbd>
-                    </Button>
-                  </>
-                )}
-              </ComboboxItem>
-              {tag.creatable && <ComboboxSeparator className="shrink-0 last-of-type:hidden" />}
-            </React.Fragment>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    );
-
-    if (isMultiple) {
-      return (
-        <Combobox
-          modal={true}
-          // value={selectedTags}
-          multiple
-          highlightItemOnHover={true}
-          autoHighlight={true}
-          items={comboboxItems}
-          defaultValue={preselectedTags}
-          // itemToStringValue={(tag) => tag.value}
-          inputValue={query}
-          onInputValueChange={(v) => {
-            setQuery(v);
-          }}
-          onItemHighlighted={(item) => {
-            highlightedItemRef.current = item;
-          }}
-          onValueChange={(newValues) => {
-            onChange(newValues.map((v) => v.value));
-          }}
-          // filter={(value, query, itemToString) => {
-          //   return value.fullPath.includes(query.trim().toLowerCase()) ?? false;
-          // }}
-          isItemEqualToValue={(item, value) => item.value === value.value}
+    const open = suggestions.length > 0;
+    return (
+      <Popover
+        open={open}
+        onOpenChange={(v) => {
+          if (!v) changeQuery('');
+        }}
+      >
+        <TagsInput
+          className="w-full min-w-0"
+          value={names}
+          max={50}
+          onValueChange={update}
+          addOnPaste
+          onInvalid={() => changeQuery('')}
         >
-          <ComboboxChips ref={anchor} className="">
-            <ComboboxValue>
-              {(values) => (
-                <React.Fragment>
-                  {values.map((tag) => (
-                    <ComboboxChip key={String(tag.value)}>
-                      <TagPath tag={tag} />
-                    </ComboboxChip>
-                  ))}
-                  <ComboboxChipsInput
-                    placeholder={values.length > 0 ? '...' : 'Type to search or create tags...'}
-                    onKeyDownCapture={onKeyDownCapture}
-                  ></ComboboxChipsInput>
-                </React.Fragment>
+          <PopoverAnchor asChild>
+            <TagsInputList>
+              {names.map((name) => (
+                <TagsInputItem key={name} value={name}>
+                  #{name}
+                </TagsInputItem>
+              ))}
+              <TagsInputInput
+                aria-label="Tags"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls={open ? listId : undefined}
+                aria-expanded={open}
+                aria-activedescendant={open ? listId + '-' + highlight : undefined}
+                className={
+                  value.length && !query
+                    ? 'border-muted-foreground/60 h-6.5 w-20 flex-none rounded-full border border-dotted px-2 text-center text-xs focus:flex-1 focus:text-left'
+                    : 'min-w-24'
+                }
+                placeholder={value.length ? '+ Add tag' : 'Type to search or create tags...'}
+                value={query}
+                maxLength={100}
+                onChange={(e) => changeQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) {
+                    if (e.key === 'Enter') e.preventDefault();
+                    return;
+                  }
+                  if (!open) return;
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    const index =
+                      (highlight + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
+                    setHighlight(index);
+                    document.getElementById(listId + '-' + index)?.scrollIntoView({ block: 'nearest' });
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    update([...names, suggestions[highlight] ?? title]);
+                  }
+                }}
+              />
+            </TagsInputList>
+          </PopoverAnchor>
+        </TagsInput>
+        <PopoverContent
+          id={listId}
+          role="listbox"
+          aria-label="Tag suggestions"
+          className="max-h-[min(15rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) overflow-y-auto p-1"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={(e) => {
+            if ((e.target as Element).closest('[data-slot=tags-input]')) e.preventDefault();
+          }}
+          onWheel={(e) => e.stopPropagation()}
+        >
+          {suggestions.map((name, index) => (
+            <button
+              key={name}
+              type="button"
+              tabIndex={-1}
+              role="option"
+              aria-selected={index === highlight}
+              id={listId + '-' + index}
+              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm aria-selected:bg-accent"
+              onPointerMove={() => setHighlight(index)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => update([...names, name])}
+            >
+              {create && index === 0 ? (
+                <>
+                  <Plus className="size-4 shrink-0" />
+                  <span className="truncate">Create new tag: "{name}"</span>
+                </>
+              ) : (
+                <span className="truncate">#{name}</span>
               )}
-            </ComboboxValue>
-          </ComboboxChips>
-          {ContentNode}
-        </Combobox>
-      );
-    } else {
-      return (
-        <Combobox
-          modal={true}
-          multiple={false}
-          highlightItemOnHover={true}
-          autoHighlight={true}
-          items={comboboxItems}
-          defaultValue={preselectedTags[0] ?? null}
-          itemToStringLabel={(tag) => tag.label?.replace(/\/$/, '')}
-          inputValue={query}
-          onInputValueChange={(v) => {
-            setQuery(v);
-          }}
-          onItemHighlighted={(item) => {
-            highlightedItemRef.current = item;
-          }}
-          onValueChange={(newValue) => {
-            onChange(newValue?.value ?? 0);
-          }}
-          isItemEqualToValue={(item, value) => item.value === value.value}
-        >
-          <ComboboxInput showClear placeholder="Type to search or create a tag" onKeyDownCapture={onKeyDownCapture} />
-          {ContentNode}
-        </Combobox>
-      );
-    }
+            </button>
+          ))}
+        </PopoverContent>
+      </Popover>
+    );
   }
 );

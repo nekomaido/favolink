@@ -1,7 +1,9 @@
+import { BookmarkRow } from '@/components/LibraryDrag';
+import { BookmarkCheckbox } from '../Controls/BookmarkCheckbox';
 import * as React from 'react';
 import { renderField } from '@/components/Table/FieldFormatters.tsx';
 
-export const ListLayout = ({ rows }) => {
+export const ListLayout = ({ rows, rowProps, selecting }) => {
   return (
     <div className="flex flex-col divide-y">
       {rows.map((row) => {
@@ -11,11 +13,14 @@ export const ListLayout = ({ rows }) => {
           .map((cell) => renderField({ cell }))
           .filter((r) => r !== null);
         return (
-          <div
+          <BookmarkRow
+            as="div"
             key={row.original.id}
+            {...rowProps(row)}
             data-state={row.getIsSelected() && 'selected'}
             className="onhover-container @container/item relative mx-2 transition-colors"
           >
+            {selecting && <BookmarkCheckbox row={row} className="absolute top-6 left-1 @3xl/item:top-12" />}
             <div
               data-state={row.getIsSelected() && 'selected'}
               className="data-[state=selected]:bg-muted/50 -mx-2 flex h-full flex-row flex-nowrap gap-4 px-8 py-6 @xl/item:gap-6 @xl/item:px-10 @3xl/item:gap-12 @3xl/item:py-12"
@@ -30,7 +35,7 @@ export const ListLayout = ({ rows }) => {
                   .map((cell) => renderField({ cell }))}
               </div>
             </div>
-          </div>
+          </BookmarkRow>
         );
       })}
     </div>

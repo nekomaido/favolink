@@ -1,43 +1,21 @@
-import React from 'react';
-import { Badge } from '../../ui/badge.tsx';
+import { useContext } from 'react';
 import { observer } from 'mobx-react-lite';
-import { StoreContext } from '@/store/storeContext.ts';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.tsx';
-import { useItemListState } from '@/hooks/useItemListState.ts';
-import { TagPath } from '@/components/EditItem/TagPath.tsx';
+import { StoreContext } from '@/store/storeContext';
+import { useItemListState } from '@/hooks/useItemListState';
 
-export const TagBadge: React.FC<{ tagID: number }> = observer(({ tagID }) => {
-  const store = React.useContext(StoreContext);
+export const TagBadge = observer(({ tagID }: { tagID: number }) => {
+  const store = useContext(StoreContext);
+  const { toggleTag, tags } = useItemListState();
   const tag = store.tags[tagID];
-  const { setTagFilter } = useItemListState();
-
-  if (!tag) {
-    return null;
-  }
-
-  const isTagSelected = store.tagFilter === tagID;
-  const isParentTagSelected =
-    !isTagSelected && Array.isArray(store.itemListFilters.tags) && store.itemListFilters.tags.includes(tagID);
-
-  const setTag = () => {
-    setTagFilter(tagID);
-  };
-
+  if (!tag) return null;
   return (
-    <Tooltip delayDuration={500}>
-      <TooltipTrigger asChild>
-        <Badge
-          variant={isTagSelected || isParentTagSelected ? 'outline' : 'secondary'}
-          className="cursor-pointer"
-          onClick={setTag}
-        >
-          <TagPath tag={{ label: tag.fullPath, color: tag.color }} showLast={true} />
-        </Badge>
-      </TooltipTrigger>
-      <TooltipContent>
-        <TagPath tag={{ label: tag.fullPath, color: tag.color }} />
-        {tag.description !== '' && <p className="mt-2 max-w-md whitespace-pre-wrap">{tag.description}</p>}
-      </TooltipContent>
-    </Tooltip>
+    <button
+      type="button"
+      aria-pressed={tags.includes(tagID)}
+      onClick={() => toggleTag(tagID)}
+      className="bg-muted hover:bg-accent text-muted-foreground hover:text-foreground aria-pressed:ring-foreground/40 rounded-full px-2.5 py-0.5 text-xs font-medium wrap-anywhere aria-pressed:ring-1"
+    >
+      #{tag.title}
+    </button>
   );
 });

@@ -33,9 +33,8 @@ export const Sorter: ({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline">
+        <Button aria-label="Sort" title="Sort" size="icon" variant="outline">
           <ArrowDownUp />
-          <span className="hidden @xl/main:inline-block">Sort</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="bottom" align="end" className="min-w-40">

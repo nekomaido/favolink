@@ -1,112 +1,112 @@
-import {SettingsStorage} from './SettingsStorage';
-import {HardDrive} from 'lucide-react';
-import * as React from 'react';
-import { ChevronLeft, ChevronRight, Import, InfoIcon, Keyboard, Share2 } from 'lucide-react';
-
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-
-import { StoreContext } from '@/store/storeContext';
+import { useContext, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  HardDrive,
+  Import,
+  Info,
+  Puzzle,
+  Shield,
+  SlidersHorizontal,
+  Upload,
+} from 'lucide-react';
 import { observer } from 'mobx-react-lite';
-import { SettingsAuth } from './SettingsAuth';
-import { SettingsIntegrations } from './SettingsIntegrations.tsx';
-import { SettingsImport } from './SettingsImport';
-
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SettingsAbout } from '@/components/Settings/SettingsAbout.tsx';
-import { cn } from '@/lib/utils.ts';
+import { cn } from '@/lib/utils';
+import { StoreContext } from '@/store/storeContext';
+import { SettingsAbout } from './SettingsAbout';
+import { SettingsAuth } from './SettingsAuth';
+import { SettingsExport } from './SettingsExport';
+import { SettingsImport } from './SettingsImport';
+import { SettingsIntegrations } from './SettingsIntegrations';
+import { SettingsStorage } from './SettingsStorage';
+
+const sections = [
+  { id: 'auth', title: 'Authentication', icon: Shield, panel: SettingsAuth },
+  { id: 'integrations', title: 'Integrations', icon: Puzzle, panel: SettingsIntegrations },
+  { id: 'import', title: 'Import', icon: Import, panel: SettingsImport },
+  { id: 'export', title: 'Export', icon: Upload, panel: SettingsExport },
+  { id: 'storage', title: 'Storage', icon: HardDrive, panel: SettingsStorage },
+  { id: 'about', title: 'About', icon: Info, panel: SettingsAbout },
+];
 
 export const SettingsDialog = observer(() => {
-  const store = React.useContext(StoreContext);
-
-  const navLinks = [
-    { id: 'auth', title: 'Authentication', icon: Keyboard, component: <SettingsAuth />, warningMessage: null },
-    {
-      id: 'integrations',
-      title: 'Integrations',
-      icon: Share2,
-      component: <SettingsIntegrations />,
-      warningMessage: null,
-    },
-    { id: 'import', title: 'Import', icon: Import, component: <SettingsImport />, warningMessage: null },
-    {
-      id:'storage',title:'Storage',icon:HardDrive,component:<SettingsStorage/>,warningMessage:null
-    },{
-      id: 'about',
-      title: 'About',
-      icon: InfoIcon,
-      component: <SettingsAbout />,
-      warningMessage: store.appInfo?.update_available ? 'Update available' : null,
-    },
-  ];
-
-  const defaultNav = store.preSelectedItemSettingsModal ?? navLinks[0].id;
-
-  const [showTopNav, setShowTopNav] = React.useState(!store.preSelectedItemSettingsModal);
-
-  // For title display
-  const [selectedNav, setSelectedNav] = React.useState(defaultNav);
-  const selectedNavTitle = navLinks.find((item) => item.id === selectedNav)?.title;
+  const store = useContext(StoreContext);
+  const [selected, setSelected] = useState(store.preSelectedItemSettingsModal ?? sections[0].id);
+  const [showMenu, setShowMenu] = useState(!store.preSelectedItemSettingsModal);
 
   return (
-    <Dialog open={true} onOpenChange={store.setIsSettingsModalOpen} modal={true}>
-      <DialogContent className="w-[100dvw] max-w-6xl overflow-hidden rounded-none p-0 md:w-[95dvw] md:rounded-lg">
-        <div className="relative h-[100dvh] p-3 pt-15 md:h-[95dvh] md:max-h-[1000px] md:pt-3">
-          <DialogHeader className="fixed top-6 w-full md:sr-only">
-            <DialogTitle className="text-center">{showTopNav ? 'Settings' : selectedNavTitle}</DialogTitle>
-          </DialogHeader>
-          <Tabs
-            defaultValue={defaultNav}
-            onValueChange={(v) => setSelectedNav(v)}
-            className="flex h-full w-full flex-row items-stretch justify-normal gap-0"
+    <Dialog open onOpenChange={store.setIsSettingsModalOpen}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="h-dvh max-w-full overflow-hidden rounded-none border-0 p-0 md:h-[min(660px,92dvh)] md:max-w-[min(920px,94vw)] md:rounded-xl md:border"
+      >
+        <DialogTitle className="sr-only">Settings</DialogTitle>
+        <Tabs
+          orientation="vertical"
+          value={selected}
+          onValueChange={setSelected}
+          className="min-h-0 min-w-0 flex-row gap-0"
+        >
+          <div
+            className={cn(
+              'md:bg-sidebar w-full shrink-0 overflow-y-auto md:block md:w-52 md:border-r',
+              !showMenu && 'hidden'
+            )}
           >
+            <div className="flex h-14 items-center gap-2.5 border-b px-5 font-semibold tracking-tight">
+              <SlidersHorizontal className="size-4" />
+              Settings
+            </div>
             <TabsList
-              className={
-                'md:bg-muted h-full w-full min-w-56 flex-col items-stretch justify-start gap-1 bg-transparent md:w-auto md:p-2' +
-                (showTopNav ? ' inline-flex' : ' hidden md:inline-flex')
-              }
+              aria-label="Settings"
+              className="h-auto w-full flex-col items-stretch gap-1 rounded-none bg-transparent p-2.5"
             >
-              {navLinks.map((item) => (
+              {sections.map(({ id, title, icon: Icon }) => (
                 <TabsTrigger
-                  key={item.id}
-                  className={
-                    'md:data-[state=active]:bg-primary/90 md:data-[state=active]:text-primary-foreground md:hover:bg-primary/5 dark:data-[state=active]:bg-background dark:text-accent-foreground dark:data-[state=active]:text-accent-foreground flex flex-0 items-center justify-start gap-3 rounded-sm px-3 py-2 text-base data-[state=active]:shadow-none md:py-1 md:text-sm dark:data-[state=active]:border-0 dark:data-[state=active]:shadow-none' +
-                    (item.warningMessage ? ' text-yellow-700 dark:text-yellow-400' : '')
-                  }
-                  value={item.id}
-                  onClick={() => {
-                    setShowTopNav(false);
-                  }}
+                  key={id}
+                  value={id}
+                  onClick={() => setShowMenu(false)}
+                  className="text-foreground dark:text-foreground hover:bg-accent/70 h-11 flex-none justify-start gap-3 border-0 px-3 data-[state=active]:bg-sidebar-accent dark:data-[state=active]:bg-sidebar-accent data-[state=active]:shadow-none md:h-9"
                 >
-                  <item.icon />
-                  <span>{item.warningMessage ?? item.title}</span>
-                  <ChevronRight className="ml-auto block md:hidden" />
+                  <Icon className="text-muted-foreground" />
+                  {title}
+                  {id === 'about' && store.appInfo?.update_available && (
+                    <span className="size-2 rounded-full bg-amber-500" title="Update available" />
+                  )}
+                  <ChevronRight className="text-muted-foreground ml-auto md:hidden" />
                 </TabsTrigger>
               ))}
             </TabsList>
-            <div
-              className={cn(
-                'no-scrollbar h-full w-full overflow-x-hidden overflow-y-scroll px-1 py-3 md:px-8',
-                showTopNav ? 'hidden md:inline-flex' : ''
-              )}
-            >
+          </div>
+          <div className={cn('min-w-0 flex-1 flex-col md:flex', showMenu ? 'hidden' : 'flex')}>
+            <div className="flex h-14 shrink-0 items-center gap-2 border-b pr-14 pl-3 md:pl-6">
               <Button
-                onClick={() => setShowTopNav(true)}
-                variant="outline"
-                className="fixed top-4 left-4 z-10 aspect-square h-10 w-10 rounded-full md:hidden"
+                variant="ghost"
+                size="icon-sm"
+                className="md:hidden"
+                aria-label="Back to settings"
+                onClick={() => setShowMenu(true)}
               >
                 <ChevronLeft />
               </Button>
-              {navLinks.map((item) => {
-                return (
-                  <TabsContent key={item.id} value={item.id}>
-                    {item.component}
-                  </TabsContent>
-                );
-              })}
+              <h2 className="text-lg font-semibold tracking-tight">
+                {sections.find(({ id }) => id === selected)?.title}
+              </h2>
             </div>
-          </Tabs>
-        </div>
+            {sections.map(({ id, panel: Panel }) => (
+              <TabsContent
+                key={id}
+                value={id}
+                className="settings-panel min-h-0 overflow-y-auto overscroll-contain p-4 md:p-6"
+              >
+                <Panel />
+              </TabsContent>
+            ))}
+          </div>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );

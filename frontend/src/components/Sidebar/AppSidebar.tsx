@@ -1,28 +1,17 @@
 import * as React from 'react';
 
-import { NavMain } from '@/components/Sidebar/NavMain.tsx';
-import { NavUser } from '@/components/Sidebar/NavUser.tsx';
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuItem,
-} from '@/components/ui/sidebar';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuItem } from '@/components/ui/sidebar';
 
-import { StoreContext } from '@/store/storeContext.ts';
 import { observer } from 'mobx-react-lite';
 import { SettingsButton } from './SettingsButton.tsx';
 import { Logo } from '@/components/Logo.tsx';
 import { ThemeToggler } from '@/components/Sidebar/ThemeToggler.tsx';
-import { NavTags } from '@/components/Sidebar/NavTags.tsx';
 
+import { TagFilter } from './TagFilter';
+import { Folders } from './Folders';
 type AppSidebarProps = React.ComponentProps<typeof Sidebar>;
 
 export const AppSidebar = observer(({ ...props }: AppSidebarProps) => {
-  const store = React.useContext(StoreContext);
-
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
@@ -36,15 +25,10 @@ export const AppSidebar = observer(({ ...props }: AppSidebarProps) => {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent className="no-scrollbar gap-0">
-        <NavMain allItemCount={store.counts.all} untaggedItemCount={store.counts.untagged} />
-        <NavTags />
+      <SidebarContent className="gap-0 overflow-hidden">
+        <Folders />
+        <TagFilter />
       </SidebarContent>
-      {store.user && (
-        <SidebarFooter>
-          <NavUser username={store.user.username} />
-        </SidebarFooter>
-      )}
     </Sidebar>
   );
 });

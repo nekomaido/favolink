@@ -1,59 +1,59 @@
+import {
+  ActionBar,
+  ActionBarGroup,
+  ActionBarItem,
+  ActionBarClose,
+  ActionBarSelection,
+  ActionBarSeparator,
+} from '@/components/ui/action-bar';
+import type { Table } from '@tanstack/react-table';
+import type { ItemType } from '@/lib/types';
+import { FolderPicker } from '@/components/FolderPicker';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import * as React from 'react';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button.tsx';
-import { RefreshCw, Square, SquareCheckBig, SquareMinus, TagsIcon, Trash, X } from 'lucide-react';
+import { FolderInput, RefreshCw, TagsIcon, Trash, X } from 'lucide-react';
 import { StoreContext } from '@/store/storeContext.ts';
 import { Spinner } from '@/components/ui/spinner.tsx';
 import { DeleteDialog } from '@/components/Table/Controls/DeleteDialog.tsx';
-import { useSidebar } from '@/components/ui/sidebar.tsx';
-import { cn } from '@/lib/utils.ts';
-import { TagSelect } from '@/components/Table/Controls/TagSelect.tsx';
-import { Separator } from '@/components/ui/separator.tsx';
+import { BulkTagSelect } from '@/components/Table/Controls/TagSelect.tsx';
 import { observer } from 'mobx-react-lite';
 
-export const BulkActionControls = observer(({ table, rowSelection }: { table: any; rowSelection: any }) => {
-  const { isMobile, state } = useSidebar();
-  const enableSidebarIndent = !isMobile && state === 'expanded';
+const keepOpen = (event: Event) => event.preventDefault();
+
+export const BulkActionControls = observer(({ table, onClose }: { table: Table<ItemType>; onClose: () => void }) => {
+  const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
   const store = React.useContext(StoreContext);
   const [deleteInProgress, setDeleteInProgress] = React.useState(false);
   const [fetchInProgress, setFetchInProgress] = React.useState(false);
-  const selectedRows = useMemo(() => table.getFilteredSelectedRowModel().rows, [rowSelection, table]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [dest, setDest] = React.useState<number | null>(null);
+  const [moving, setMoving] = React.useState(false);
+  const selectedRows = table.getFilteredSelectedRowModel().rows;
   const selectedRowsCount = selectedRows.length;
   const selectedItemIds = useMemo(() => selectedRows.map((row) => row.original.id), [selectedRows]);
 
   const deleteSelected = async () => {
     setDeleteInProgress(true);
     const result = await store.deleteItems(selectedItemIds);
-    if (!result) {
-      return;
-    }
-    store.fetchItems();
-    table.resetRowSelection();
+    if (result) onClose();
     setDeleteInProgress(false);
   };
 
   const refetchSelected = async () => {
     setFetchInProgress(true);
-    const result = await store.refetchItemsMetadata(selectedItemIds);
-    if (result) {
-      store.fetchItems();
-    }
+    await store.refetchItemsMetadata(selectedItemIds);
     setFetchInProgress(false);
   };
 
   const updateTagsSelected = async ({ newSelectedTagsAll, newSelectedTagsSome }) => {
-    await store.updateItemsTags({
+    return store.updateItemsTags({
       itemIds: selectedItemIds,
       newSelectedTagsAll,
       newSelectedTagsSome,
     });
-    await store.fetchItems();
-    return true;
   };
 
-  if (selectedRowsCount === 0 && !store.keepBulkActionsToolbar) {
-    return null;
-  }
   const selectedTags = selectedRows.map((row) => row.original.tags).flat();
 
   // Count occurrences of each tag
@@ -68,70 +68,81 @@ export const BulkActionControls = observer(({ table, rowSelection }: { table: an
     .filter((tagID) => selectedRowsCountByTag[tagID] < selectedRowsCount)
     .map((tagID) => Number(tagID));
   return (
-    <div
-      className={cn(
-        'bg-primary fixed bottom-[5dvh] z-50 flex translate-x-1/2 gap-0.5 rounded-l-lg rounded-r-lg p-1',
-        enableSidebarIndent ? 'right-[calc((100%-287px)/2)]' : 'right-1/2'
-      )}
-    >
-      <Button
-        className="hover:bg-muted-foreground dark:hover:bg-accent-foreground group flex items-center gap-2 rounded-l-lg rounded-r-lg py-1.5"
-        variant="default"
-        onClick={() => {
-          table.toggleAllPageRowsSelected(!table.getIsAllPageRowsSelected());
-          store.setKeepBulkActionsToolbar(true);
+    <div ref={setContainer}>
+      <ActionBar
+        open={!!container && selectedRowsCount > 0}
+        onOpenChange={(open) => {
+          if (!open) onClose();
         }}
-      >
-        {(table.getIsSomePageRowsSelected() && <SquareMinus />) ||
-          (table.getIsAllPageRowsSelected() && <SquareCheckBig />) || <Square />}
-
-        <Separator className="bg-primary-foreground" orientation="vertical" />
-
-        <span className="whitespace-nowrap">{selectedRowsCount} selected</span>
-      </Button>
-
-      <TagSelect selectedTagsAll={selectedTagsAll} selectedTagsSome={selectedTagsSome} onSubmit={updateTagsSelected}>
-        <Button
-          disabled={!selectedRowsCount}
-          variant="default"
-          className="hover:bg-muted-foreground dark:hover:bg-accent-foreground rounded-lg"
-        >
-          <TagsIcon />
-          <span className="hidden @md/main:block">Tags</span>
-        </Button>
-      </TagSelect>
-
-      <Button
-        variant="default"
-        onClick={refetchSelected}
-        disabled={fetchInProgress || !selectedRowsCount}
-        className="hover:bg-muted-foreground dark:hover:bg-accent-foreground rounded-lg"
-      >
-        {fetchInProgress ? <RefreshCw className="animate-spin" /> : <RefreshCw />}
-        <span className="hidden @md/main:block">Refetch</span>
-      </Button>
-
-      <DeleteDialog onConfirm={deleteSelected} itemsCount={selectedRowsCount}>
-        <Button
-          variant="default"
-          disabled={deleteInProgress || !selectedRowsCount}
-          className="hover:bg-muted-foreground dark:hover:bg-accent-foreground rounded-lg"
-        >
-          {deleteInProgress ? <Spinner /> : <Trash />}
-          <span className="hidden @md/main:block">Delete</span>
-        </Button>
-      </DeleteDialog>
-      <Button
-        variant="default"
-        size="icon"
-        onClick={() => {
-          store.setKeepBulkActionsToolbar(false);
-          table.resetRowSelection();
+        onEscapeKeyDown={(event) => {
+          if (document.querySelector('[data-dragging], [role="dialog"], [role="alertdialog"]')) event.preventDefault();
         }}
-        className="hover:bg-muted-foreground dark:hover:bg-accent-foreground rounded-lg"
+        aria-label="Bookmark actions"
+        portalContainer={container}
+        className="absolute max-w-[calc(100%-1rem)] gap-1 whitespace-nowrap shadow-lg @xl/main:gap-2"
       >
-        <X />
-      </Button>
+        <ActionBarSelection aria-live="polite" className="gap-1 border-0 px-1">
+          {selectedRowsCount}
+          <span className="hidden @md/main:inline">selected</span>
+        </ActionBarSelection>
+        <ActionBarSeparator />
+        <ActionBarGroup className="gap-1">
+          <Popover open={moving} onOpenChange={setMoving}>
+            <PopoverTrigger asChild>
+              <ActionBarItem aria-label="Move bookmarks" title="Move" onSelect={keepOpen}>
+                <FolderInput />
+                <span className="hidden @2xl/main:inline">Move</span>
+              </ActionBarItem>
+            </PopoverTrigger>
+            <PopoverContent className="grid gap-3">
+              <strong className="text-sm">Move to folder</strong>
+              <FolderPicker value={dest} onChange={setDest} />
+              <Button
+                onClick={async () => {
+                  if (await store.moveItems(selectedItemIds, dest)) {
+                    setMoving(false);
+                    onClose();
+                  }
+                }}
+              >
+                Move bookmarks
+              </Button>
+            </PopoverContent>
+          </Popover>
+          <BulkTagSelect
+            selectedTagsAll={selectedTagsAll}
+            selectedTagsSome={selectedTagsSome}
+            onSubmit={updateTagsSelected}
+          >
+            <ActionBarItem aria-label="Edit tags" title="Tags" onSelect={keepOpen}>
+              <TagsIcon />
+              <span className="hidden @2xl/main:inline">Tags</span>
+            </ActionBarItem>
+          </BulkTagSelect>
+          <ActionBarItem
+            aria-label="Refetch metadata"
+            title="Refetch metadata"
+            disabled={fetchInProgress}
+            onSelect={keepOpen}
+            onClick={refetchSelected}
+          >
+            {fetchInProgress ? <Spinner /> : <RefreshCw />}
+            <span className="hidden @2xl/main:inline">Refetch</span>
+          </ActionBarItem>
+          <DeleteDialog onConfirm={deleteSelected} itemsCount={selectedRowsCount}>
+            <ActionBarItem aria-label="Delete selected" title="Delete" disabled={deleteInProgress} onSelect={keepOpen}>
+              {deleteInProgress ? <Spinner /> : <Trash />}
+              <span className="hidden @2xl/main:inline">Delete</span>
+            </ActionBarItem>
+          </DeleteDialog>
+        </ActionBarGroup>
+        <ActionBarSeparator />
+        <ActionBarClose aria-label="Clear selection" title="Exit selection" asChild>
+          <Button variant="ghost" size="icon-sm">
+            <X />
+          </Button>
+        </ActionBarClose>
+      </ActionBar>
     </div>
   );
 });

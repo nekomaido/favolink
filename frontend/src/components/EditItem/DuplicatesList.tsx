@@ -130,7 +130,7 @@ export const DuplicatesList = observer(({ url }: { url: string }) => {
           <ItemMedia>
             {item.image === '' ? (
               <div
-                className="text-muted-foreground flex h-16 w-16 items-center justify-center rounded-full bg-gray-200"
+                className="text-muted-foreground bg-muted flex size-16 items-center justify-center rounded-md"
                 title="No image"
               >
                 <ImageIcon />
@@ -139,7 +139,7 @@ export const DuplicatesList = observer(({ url }: { url: string }) => {
               <PreviewImage
                 imageUrl={item.image}
                 item={item}
-                className="max-h-[64px] w-auto rounded-sm object-contain shadow-sm"
+                className="max-h-[64px] w-auto rounded-md object-contain shadow-sm"
               />
             )}
           </ItemMedia>
@@ -147,7 +147,7 @@ export const DuplicatesList = observer(({ url }: { url: string }) => {
             <ItemTitle className="line-clamp-1 wrap-anywhere">{item.title}</ItemTitle>
             <ItemDescription className="line-clamp-1 wrap-anywhere">
               {before}
-              <span className="bg-red-50 text-red-400">{decodedHightlightedText}</span>
+              <span className="bg-destructive/10 text-destructive">{decodedHightlightedText}</span>
               {after}
             </ItemDescription>
           </ItemContent>

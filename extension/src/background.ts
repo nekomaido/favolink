@@ -47,7 +47,7 @@ async function capture(tab: chrome.tabs.Tab, review = false) {
   if (tab.id === undefined) return;
   const tabId = tab.id;
   try {
-    const { origin, quick } = await settings();
+    const { origin, quick, folder } = await settings();
     if (!tab.url || !/^https?:\/\//i.test(tab.url))
       return badge(tabId, "!", "Open an HTTP or HTTPS page to save it.");
     const url = new URL(tab.url);
@@ -82,7 +82,7 @@ async function capture(tab: chrome.tabs.Tab, review = false) {
           redirect: "error",
           signal: AbortSignal.timeout(10000),
           headers: { "Content-Type": "application/json", "X-Favolink": "1" },
-          body: JSON.stringify(data),
+          body: JSON.stringify({ ...data, folder }),
         });
         if (r.status === 201 && (await r.json()).id) {
           await badge(tabId, "✓", "Saved to Favolink");
@@ -111,6 +111,16 @@ async function capture(tab: chrome.tabs.Tab, review = false) {
   }
 }
 chrome.action.onClicked.addListener((tab) => capture(tab));
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (
+    message?.action !== "page-shortcut" ||
+    sender.frameId !== 0 ||
+    !sender.tab?.active ||
+    sender.id !== chrome.runtime.id
+  )
+    return;
+  void capture(sender.tab, message.review === true);
+});
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === "review" && tab) void capture(tab, true);
 });

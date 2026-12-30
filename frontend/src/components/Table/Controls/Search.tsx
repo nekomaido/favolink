@@ -28,16 +28,16 @@ export function Search<TData>({ table, globalFilter }: DataTableToolbarProps<TDa
           }
         }}
         name="search"
-        className="h-9 pl-6"
+        className="h-9 pl-6 @max-sm/main:px-1.5!"
         placeholder="Search..."
       />
-      <InputGroupAddon>
+      <InputGroupAddon className="@max-md/main:hidden">
         <SearchIcon />
       </InputGroupAddon>
       {isFiltered && (
         <InputGroupAddon align="inline-end" onClick={() => updateSearch('')}>
           <InputGroupButton>
-            <X className="mt-[1px]" /> <Kbd className="pointer-coarse:hidden">Esc</Kbd>
+            <X className="mt-[1px]" /> <Kbd className="@max-2xl/main:hidden pointer-coarse:hidden">Esc</Kbd>
           </InputGroupButton>
         </InputGroupAddon>
       )}

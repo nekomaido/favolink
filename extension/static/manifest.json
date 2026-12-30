@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Favolink Clipper",
-  "version": "1.0.0",
+  "author": "nekomaido",
+  "version": "1.1.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnzGizuUORfiSAWoAxk5Y0P6Irjvm3GgBKy9GRM0ySUqr/KZArVN7rnVR6cHNS8pP1eBOoC1szbIHx/ChkN3qH0e9tE08jYfgb83S/7ui5nQvUSEYpliN1NYVwxx7X+yp+yup6O8Z/0NR/EKudZS2xy4p9ThHjvU/uTbpzjUIfcW9fKGTjfzRuuVQlmDLtVRmGJXmI3yBwmlZvpGpfWWkEtKIR5YRu1IlWkawPsu/CUJSov9SdGZC6+IlsQGiVPeFoJ8YYdWdYOKwrTKiXhuSBRYqZGqbq5sMPlpu6OUjBC11cc5XaSSC4sSkp2wBVDcDvvtDIHyrodxa/hIWgay/gwIDAQAB",
   "description": "Save the active page to your own Favolink library. Review tags and notes or save in one click.",
   "permissions": [
@@ -11,8 +12,7 @@
   ],
   "optional_host_permissions": [
     "https://*/*",
-    "http://127.0.0.1/*",
-    "http://localhost/*"
+    "http://*/*"
   ],
   "icons": {
     "16": "icon-16.png",

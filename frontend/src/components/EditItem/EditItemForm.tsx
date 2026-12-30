@@ -2,12 +2,14 @@ import React, { useContext, useDeferredValue, useEffect, useMemo, useRef } from 
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { FolderPicker, FolderSelect } from '@/components/FolderPicker';
+import { useItemListState } from '@/hooks/useItemListState';
 import { TagSelect } from '@/components/EditItem/TagSelect.tsx';
 import { Textarea } from '../ui/textarea';
 import { StoreContext } from '@/store/storeContext';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '../ui/form';
-import { ItemSchema, ItemType, UrlSchema } from '@/lib/types.ts';
+import { ItemDraft, ItemSchema, ItemType, UrlSchema } from '@/lib/types.ts';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle, Download, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.tsx';
@@ -16,7 +18,7 @@ import { Spinner } from '@/components/ui/spinner.tsx';
 import { Separator } from '@/components/ui/separator.tsx';
 import { DeleteDialog } from '@/components/Table/Controls/DeleteDialog.tsx';
 import { PreviewImage } from '@/components/Table/Fields/PreviewImage.tsx';
-import { safeDecodeURI } from '@/lib/utils.ts';
+import { cn, safeDecodeURI } from '@/lib/utils.ts';
 import { DuplicatesList } from '@/components/EditItem/DuplicatesList.tsx';
 import { observer } from 'mobx-react-lite';
 
@@ -50,13 +52,24 @@ const EditItemForm = observer(
     const [isMetadataLoading, setIsMetadataLoading] = React.useState(false);
     const [isSubmitSuccess, setIsSubmitSuccess] = React.useState(false);
     const [closeCountdown, setCloseCountdown] = React.useState(1);
+    const { folder, tags } = useItemListState();
+    const FolderField = item ? FolderSelect : FolderPicker;
+    const [initial] = React.useState(() => {
+      const last = Number(localStorage.getItem('clipper-folder'));
+      const selected = isCloseWindowOnSubmit ? last : folder;
+      return {
+        ...INITIAL_ITEM_DATA,
+        folder: store.folderPaths.has(selected) ? selected : null,
+        tags: tags.filter((id) => store.tags[id]),
+      };
+    });
     const defaultValues = useMemo(
-      () => item || { ...INITIAL_ITEM_DATA, ...(predefinedValues || {}) },
-      [item, predefinedValues]
+      () => item || { ...initial, ...(predefinedValues || {}) },
+      [item, predefinedValues, initial]
     );
     const navigate = useNavigate();
 
-    const form = useForm<ItemType>({
+    const form = useForm<ItemDraft>({
       resolver: zodResolver(ItemSchema),
       defaultValues: defaultValues,
       mode: 'onChange',
@@ -86,7 +99,7 @@ const EditItemForm = observer(
       form.reset(defaultValues);
     }, [defaultValues, form]);
 
-    const handleSaveClose = async (values: ItemType) => {
+    const handleSaveClose = async (values: ItemDraft) => {
       let result;
 
       if (values.id) {
@@ -97,10 +110,11 @@ const EditItemForm = observer(
       if (!result) {
         return;
       }
+      if (isCloseWindowOnSubmit && !item) localStorage.setItem('clipper-folder', String(values.folder ?? 0));
       success();
     };
 
-    const handleSaveCopy = async (values: ItemType) => {
+    const handleSaveCopy = async (values: ItemDraft) => {
       const result = await store.createItem(values);
       if (!result) {
         return;
@@ -202,7 +216,7 @@ const EditItemForm = observer(
               <Input
                 type="text"
                 disabled={isDisabled}
-                className={isDisabled ? 'cursor-not-allowed bg-gray-200 text-gray-500' : ''}
+                className={isDisabled ? 'text-muted-foreground' : undefined}
                 {...field}
                 value={field.value ?? ''}
               />
@@ -229,8 +243,6 @@ const EditItemForm = observer(
       />
     );
 
-    const excludedTagIDs = useMemo(() => [], []);
-
     const renderTagsField = () => (
       <FormField
         control={form.control}
@@ -239,13 +251,9 @@ const EditItemForm = observer(
           <FormItem>
             <FormLabel>Tags</FormLabel>
             <FormControl className="text-left">
-              <TagSelect
-                isMultiple={true}
-                onChange={field.onChange}
-                selectedTagIDs={field.value ?? []}
-                excludedTagIDs={excludedTagIDs}
-              />
+              <TagSelect value={field.value ?? []} onChange={field.onChange} />
             </FormControl>
+            <FormMessage />
           </FormItem>
         )}
       />
@@ -254,7 +262,7 @@ const EditItemForm = observer(
     if (isSubmitSuccess && isCloseWindowOnSubmit) {
       return (
         <div className="flex h-[100dvh] flex-col items-center justify-center p-6">
-          <CheckCircle className="mb-4 h-16 w-16" />
+          <CheckCircle className="mb-4 size-16" />
           <h2 className="mb-2 text-xl font-semibold">Bookmark Saved!</h2>
           <p className="text-muted-foreground">
             This window will close in {closeCountdown} second{closeCountdown !== 1 ? 's' : ''}...
@@ -265,133 +273,135 @@ const EditItemForm = observer(
 
     return (
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(handleSaveClose)}>
-          <div
-            className={'h-[100dvh] overflow-y-auto p-6' + (!isCloseWindowOnSubmit ? ' md:h-auto md:max-h-[95dvh]' : '')}
-          >
-            <h2 className="mb-3 text-left text-xl font-semibold tracking-tight">
-              {showBackButton && (
-                <Button type="button" variant="outline" size="icon" className="mr-4" onClick={() => navigate(-1)}>
-                  <ArrowLeft />
-                </Button>
-              )}
-              {item ? 'Edit Bookmark' : 'Create Bookmark'}
-            </h2>
+        <form
+          onSubmit={form.handleSubmit(handleSaveClose)}
+          className={cn('flex h-dvh min-w-0 flex-col', !isCloseWindowOnSubmit && 'md:h-auto md:max-h-[95dvh]')}
+        >
+          <h2 className="flex h-14 shrink-0 items-center border-b pr-14 pl-4 text-left text-lg font-semibold tracking-tight sm:pl-6">
+            {showBackButton && (
+              <Button type="button" variant="outline" size="icon" className="mr-4" onClick={() => navigate(-1)}>
+                <ArrowLeft />
+              </Button>
+            )}
+            {item ? 'Edit Bookmark' : 'Create Bookmark'}
+          </h2>
+          <div className="flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:px-6 sm:py-5 [&>*]:shrink-0">
             {!item && <DuplicatesList url={urlForDuplicatesCheck} />}
-            <div className="space-y-4 py-4">
-              <div className="grid gap-3">
-                <FormField
-                  control={form.control}
-                  name="url"
-                  render={({ field }) => {
-                    return (
-                      <FormItem>
-                        <FormLabel>URL</FormLabel>
-                        <FormControl>
-                          <div className="flex flex-row gap-2">
-                            <Input
-                              type="text"
-                              aria-label="URL" value={field.value ?? undefined}
-                              onChange={(value) => {
-                                field.onChange(value ?? null);
-                              }}
-                            />
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  type="button"
-                                  onClick={(e) => updateMetadataFromUrl(e)}
-                                  variant="outline"
-                                  disabled={isMetadataLoading}
-                                >
-                                  {isMetadataLoading ? <Loader2 className="animate-spin" /> : <Download />}
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>Pull title, description and image from the URL.</TooltipContent>
-                            </Tooltip>
-                          </div>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    );
-                  }}
-                />
-              </div>
-
-              <div className="grid gap-3">{renderTextField('title', 'Title')}</div>
-
-              <div className="grid gap-3">{renderTextareaField('description', 'Description')}</div>
-
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <div className="grow"> {renderTextField('image', 'Image URL')}</div>
-                <div className="min-h-16 min-w-16 sm:max-w-[40%]">
-                  {imageUrl === '' ? (
-                    <div
-                      className="text-muted-foreground flex h-16 w-16 items-center justify-center rounded-full bg-gray-200"
-                      title="No image"
-                    >
-                      <ImageIcon />
-                    </div>
-                  ) : (
-                    <PreviewImage
-                      imageUrl={imageUrl}
-                      item={!forceImageRefetch && item ? item : null}
-                      className="max-h-[100px] w-auto rounded-sm object-contain shadow-sm"
-                    />
-                  )}
-                </div>
-              </div>
-
-              <Separator className="my-5" />
-
-              <div className="grid gap-3">{renderTagsField()}</div>
-
-              <div className="grid gap-3">{renderTextareaField('comments', 'Notes')}</div>
-
-              {item && (
-                <div className="grid-cols-2 gap-3 space-y-4 sm:grid sm:space-y-0">
-                  {renderTextField('created_at', 'Created at', true)}
-                  {renderTextField('updated_at', 'Updated at', true)}
-                </div>
-              )}
+            <div className="grid gap-3">
+              <FormField
+                control={form.control}
+                name="url"
+                render={({ field }) => {
+                  return (
+                    <FormItem>
+                      <FormLabel>URL</FormLabel>
+                      <FormControl>
+                        <div className="flex flex-row gap-2">
+                          <Input
+                            type="text"
+                            aria-label="URL"
+                            value={field.value ?? undefined}
+                            onChange={(value) => {
+                              field.onChange(value ?? null);
+                            }}
+                          />
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                size="icon"
+                                aria-label="Fetch metadata"
+                                onClick={(e) => updateMetadataFromUrl(e)}
+                                variant="outline"
+                                disabled={isMetadataLoading}
+                              >
+                                {isMetadataLoading ? <Loader2 className="animate-spin" /> : <Download />}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Pull title, description and image from the URL.</TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
+              />
             </div>
-            <div className="bg-background mt-4 flex flex-col justify-end gap-2 border-t pt-5 sm:flex-row">
-              {item && (
-                <div className="order-last mt-10 sm:order-none sm:mt-0 sm:mr-auto">
-                  <DeleteDialog onConfirm={() => handleDelete(item.id)} itemsCount={1}>
-                    <Button variant="destructive" className="w-full">
-                      Delete
-                    </Button>
-                  </DeleteDialog>
-                </div>
-              )}
 
-              <Button onClick={cancel} type="button" variant="secondary" className="order-3 sm:order-none">
-                Cancel
-              </Button>
+            <div className="grid gap-3">{renderTextField('title', 'Title')}</div>
 
-              {item && (
-                <Button
-                  onClick={form.handleSubmit(handleSaveCopy)}
-                  type="button"
-                  variant="outline"
-                  className="order-2 sm:order-none"
-                >
-                  Save as copy
-                </Button>
-              )}
+            <div className="grid gap-3">{renderTextareaField('description', 'Description')}</div>
 
-              <Button
-                type="submit"
-                variant="default"
-
-                className="order-1 sm:order-none"
-                disabled={form.formState.isSubmitting}
-              >
-                {form.formState.isSubmitting && <Spinner />}
-                {item ? 'Save changes' : 'Save'}
-              </Button>
+            <div className="flex items-end gap-3">
+              <div className="min-w-0 flex-1">{renderTextField('image', 'Image URL')}</div>
+              <div className="w-20 shrink-0">
+                {imageUrl === '' ? (
+                  <div
+                    className="text-muted-foreground bg-muted flex h-14 items-center justify-center rounded-md border"
+                    title="No image"
+                  >
+                    <ImageIcon />
+                  </div>
+                ) : (
+                  <PreviewImage
+                    imageUrl={imageUrl}
+                    item={!forceImageRefetch && item ? item : null}
+                    className="bg-muted h-14 min-h-0 w-full rounded-md border object-contain"
+                  />
+                )}
+              </div>
             </div>
+
+            <Separator />
+
+            <FormField
+              control={form.control}
+              name="folder"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel>Folder</FormLabel>
+                  <FolderField value={field.value} onChange={field.onChange} />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid gap-3">{renderTagsField()}</div>
+
+            <div className="grid gap-3">{renderTextareaField('comments', 'Notes')}</div>
+
+            {item && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {renderTextField('created_at', 'Created at', true)}
+                {renderTextField('updated_at', 'Updated at', true)}
+              </div>
+            )}
+          </div>
+          <div className="grid shrink-0 grid-cols-2 justify-end gap-2 border-t p-4 sm:flex sm:px-6">
+            {item && (
+              <div className="sm:mr-auto">
+                <DeleteDialog onConfirm={() => handleDelete(item.id)} itemsCount={1}>
+                  <Button variant="destructive" className="w-full">
+                    Delete
+                  </Button>
+                </DeleteDialog>
+              </div>
+            )}
+
+            <Button onClick={cancel} type="button" variant="secondary">
+              Cancel
+            </Button>
+
+            {item && (
+              <Button onClick={form.handleSubmit(handleSaveCopy)} type="button" variant="outline">
+                Save as copy
+              </Button>
+            )}
+
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting && <Spinner />}
+              {item ? 'Save changes' : 'Save'}
+            </Button>
           </div>
         </form>
       </Form>

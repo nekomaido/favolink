@@ -32,6 +32,13 @@ export const UrlSchema = z
   .transform((val) => (val.includes(':') ? val : `https://${val}`))
   .pipe(z.url());
 
+const tagChoice = z
+  .number()
+  .int()
+  .positive()
+  .or(z.string().regex(/^create:.+/));
+export type TagChoice = z.infer<typeof tagChoice>;
+
 export const ItemSchema = z.object({
   id: z.any().optional(),
   title: z.string().min(1, { message: 'Title is required' }),
@@ -39,27 +46,13 @@ export const ItemSchema = z.object({
   description: z.string().optional(),
   comments: z.string().optional(),
   image: UrlSchema.optional().or(z.literal('')),
-  tags: z.array(z.any()).optional(),
+  folder: z.number().int().positive().nullable().optional(),
+  tags: z.array(tagChoice).max(50, 'Select up to 50 tags.').optional(),
   created_at: z.any().optional(),
   updated_at: z.any().optional(),
 });
 
-export type ItemType = z.infer<typeof ItemSchema>;
-
-export type TagType = {
-  id: number;
-  parent: number;
-  title: string;
-  description?: string;
-  color: string;
-  pinned: boolean;
-  created_at: string;
-  updated_at: string | null;
-  fullPath: string;
-  fullPathIDs: string;
-};
-export type TagsObjectType = Record<number, TagType>;
+export type ItemDraft = z.infer<typeof ItemSchema>;
+export type ItemType = Omit<ItemDraft, 'tags'> & { tags: number[] };
 
 export type LayoutType = 'table' | 'cards' | 'list';
-
-export type TagFilterType = number | 'none' | null;

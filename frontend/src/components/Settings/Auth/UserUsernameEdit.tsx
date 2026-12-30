@@ -1,67 +1,71 @@
-'use client';
-
-import { Button } from '@/components/ui/button.tsx';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card.tsx';
-import { Input } from '@/components/ui/input.tsx';
-import z from 'zod';
-import { useForm } from 'react-hook-form';
+import { useContext } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form.tsx';
-import { Spinner } from '@/components/ui/spinner.tsx';
-import * as React from 'react';
-import { StoreContext } from '@/store/storeContext.ts';
+import { useForm } from 'react-hook-form';
+import z from 'zod';
+import { Button } from '@/components/ui/button';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import { StoreContext } from '@/store/storeContext';
 
-const formSchema = z.object({current:z.string().min(1),
+const formSchema = z.object({
+  current: z.string().min(1),
   username: z
     .string()
     .min(2, { message: 'Username must be at least 2 characters.' })
     .max(30, { message: 'Username must be at most 30 characters.' }),
 });
 
-export const UserUsernameEdit = () => {
-  const store = React.useContext(StoreContext);
-
+export function UserUsernameEdit() {
+  const store = useContext(StoreContext);
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: {current:'',
-      username: store.user.username ?? '',
-    },
+    defaultValues: { current: '', username: store.user.username ?? '' },
   });
+
   const submit = async (values: z.infer<typeof formSchema>) => {
-    return await store.updateUsername(values);
+    if (await store.updateUsername(values)) {
+      form.reset({ username: values.username, current: '' });
+    }
   };
+
   return (
-    <Card>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(submit)} className="space-y-5">
-          <CardHeader>
-            <CardTitle className="text-lg">Change Username</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4"><label>Current password<Input type="password" autoComplete="current-password" required {...form.register('current')}/></label>
-            <div className="flex flex-col gap-3">
-              <FormField
-                control={form.control}
-                name="username"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Username</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Username" autoComplete="username" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting && <Spinner />}
-              Update Username
-            </Button>
-          </CardFooter>
-        </form>
-      </Form>
-    </Card>
+    <Form {...form}>
+      <form aria-label="Change username" onSubmit={form.handleSubmit(submit)} className="grid gap-4">
+        <h3 className="font-semibold tracking-tight">Change username</h3>
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="username"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Username</FormLabel>
+                <FormControl>
+                  <Input type="text" autoComplete="username" required {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="current"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Current password</FormLabel>
+                <FormControl>
+                  <Input type="password" autoComplete="current-password" required {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+        <Button type="submit" variant="outline" className="justify-self-end" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting && <Spinner />}
+          Update username
+        </Button>
+      </form>
+    </Form>
   );
-};
+}

@@ -1,8 +1,8 @@
 import { makeAutoObservable, autorun } from 'mobx';
 
 class PreferencesStore {
-  includeNestedTagItems = true;
-  displaySidebarTagItemCounts = true;
+  includeSubfolderItems = false;
+  displayFolderItemCounts = true;
 
   constructor() {
     makeAutoObservable(this);
@@ -11,10 +11,10 @@ class PreferencesStore {
 
     autorun(() => {
       localStorage.setItem(
-        'app:preferences',
+        'library:preferences',
         JSON.stringify({
-          includeNestedTagItems: this.includeNestedTagItems,
-          displaySidebarTagItemCounts: this.displaySidebarTagItemCounts,
+          folderScope: this.includeSubfolderItems ? 'tree' : 'direct',
+          displayFolderItemCounts: this.displayFolderItemCounts,
         })
       );
     });
@@ -22,25 +22,27 @@ class PreferencesStore {
 
   load() {
     try {
-      const stored = localStorage.getItem('app:preferences');
+      const stored = localStorage.getItem('library:preferences');
       if (!stored) {
         return;
       }
 
       const data = JSON.parse(stored);
 
-      Object.assign(this, data);
+      // The old preference was saved as true even without user interaction.
+      this.includeSubfolderItems = data.folderScope === 'tree';
+      this.displayFolderItemCounts = data.displayFolderItemCounts !== false;
     } catch {
       // Ignore storage errors - failing silently is acceptable for preferences
     }
   }
 
-  setIncludeNestedTagItems = (val: boolean) => {
-    this.includeNestedTagItems = val;
+  setIncludeSubfolderItems = (val: boolean) => {
+    this.includeSubfolderItems = val;
   };
 
-  setDisplaySidebarTagItemCounts = (val: boolean) => {
-    this.displaySidebarTagItemCounts = val;
+  setDisplayFolderItemCounts = (val: boolean) => {
+    this.displayFolderItemCounts = val;
   };
 }
 

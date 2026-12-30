@@ -167,6 +167,11 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
+          onEscapeKeyDown={(event) => {
+            if (event.target instanceof Element && event.target.closest('[data-slot="tags-input"]')) {
+              event.preventDefault();
+            }
+          }}
           className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
           style={
             {

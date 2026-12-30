@@ -7,28 +7,6 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export const colorMap = {
-  gray: 'bg-gray-600',
-  green: 'bg-green-600',
-  red: 'bg-red-600',
-  yellow: 'bg-yellow-600',
-  aqua: 'bg-blue-600',
-  white: 'bg-neutral-300',
-  black: 'bg-neutral-950',
-};
-
-export const getColorClass = (color: string | undefined) => {
-  return colorMap[color as keyof typeof colorMap] || colorMap.gray;
-};
-
-export const normalizeQuery = (val) => {
-  return val
-    .trim()
-    .replace(/\/+/g, '/')
-    .replace(/^\/|\/$/g, '')
-    .trim();
-};
-
 export const getSavedLayoutPreference = (): LayoutType => {
   return (localStorage.getItem('layout') as LayoutType) || 'list';
 };

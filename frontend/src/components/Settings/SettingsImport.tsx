@@ -1,18 +1,10 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import React, { useContext, useRef, useState } from 'react';
 import { StoreContext } from '@/store/storeContext';
-import {
-  IconBrandChrome,
-  IconBrandEdge,
-  IconBrandFirefox,
-  IconBrandPocket,
-  IconBrandSafari,
-  IconCloud,
-} from '@tabler/icons-react';
+import { IconBrandChrome, IconBrandPocket, IconCloud } from '@tabler/icons-react';
 import { Spinner } from '@/components/ui/spinner.tsx';
 
 enum ImportSource {
@@ -20,6 +12,34 @@ enum ImportSource {
   BROWSER = 'Browser',
   RAINDROP_IO = 'Raindrop.io',
 }
+
+const sources = [
+  {
+    title: ImportSource.BROWSER,
+    icon: IconBrandChrome,
+    id: 'browser-bookmarks-html',
+    accept: '.html,.htm,.json',
+    label: 'Bookmarks HTML or Favolink JSON',
+    description:
+      'Choose an export from Chrome, Firefox, Safari, Edge or another browser, or a Favolink backup. Nested folders keep their structure and tags stay flat.',
+  },
+  {
+    title: ImportSource.RAINDROP_IO,
+    icon: IconCloud,
+    id: 'raindropio-bookmarks-html',
+    accept: '.html,.htm',
+    label: 'Raindrop.io HTML file',
+    description: 'Import bookmarks and tags from Raindrop.io. Collections become folders.',
+  },
+  {
+    title: ImportSource.POCKET,
+    icon: IconBrandPocket,
+    id: 'pocket-csv',
+    accept: '.csv',
+    label: 'Pocket CSV',
+    description: 'Import bookmark URLs, titles and tags from your Pocket export.',
+  },
+];
 
 export const SettingsImport = ({ onSuccess }: { onSuccess?: () => void }) => {
   const store = useContext(StoreContext);
@@ -37,7 +57,7 @@ export const SettingsImport = ({ onSuccess }: { onSuccess?: () => void }) => {
     let success;
     setIsLoading(true);
 
-    success=await store.importBookmarks(selectedFile);
+    success = await store.importBookmarks(selectedFile);
     setIsLoading(false);
 
     if (success && onSuccess) {
@@ -58,138 +78,40 @@ export const SettingsImport = ({ onSuccess }: { onSuccess?: () => void }) => {
   };
 
   return (
-    <Card className="touch-pan-y">
-      <CardHeader>
-        <CardTitle className="text-lg">Import Bookmarks</CardTitle>
-        <CardDescription>Import your bookmarks to Favolink.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Tabs value={activeTab} onValueChange={handleTabChange}>
-          <TabsList className="@container/tablist h-auto w-full items-stretch">
-            <TabsTrigger value={ImportSource.BROWSER} className="flex flex-col flex-wrap @sm/tablist:flex-row">
-              <div className="inline-flex items-center gap-0.5">
-                <IconBrandChrome className="h-4 w-4" />
-              </div>
-              <span>
-                <span className="hidden @lg/tablist:inline">From</span> Browser
-              </span>
+    <section className="grid min-w-0 gap-4">
+      <h3 className="font-semibold tracking-tight">Import bookmarks</h3>
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="min-w-0 gap-5">
+        <TabsList aria-label="Import source" className="grid h-auto w-full grid-cols-3">
+          {sources.map(({ title, icon: Icon }) => (
+            <TabsTrigger
+              key={title}
+              value={title}
+              className="min-w-0 flex-col px-1 py-2 text-xs sm:flex-row sm:text-sm"
+            >
+              <Icon />
+              {title}
             </TabsTrigger>
-            <TabsTrigger value={ImportSource.RAINDROP_IO} className="flex flex-col flex-wrap @sm/tablist:flex-row">
-              <div className="inline-flex items-center gap-0.5">
-                <IconCloud className="h-4 w-4" />
-              </div>
-              <span>
-                <span className="hidden @lg/tablist:inline">From</span> Raindrop.io
-              </span>
-            </TabsTrigger>
-            <TabsTrigger value={ImportSource.POCKET} className="flex flex-col flex-wrap @sm/tablist:flex-row">
-              <IconBrandPocket className="h-4 w-4" />
-              <span>
-                <span className="hidden @lg/tablist:inline">From</span> Pocket
-              </span>
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value={ImportSource.POCKET} className="mt-4 space-y-4">
-            <div className="space-y-3">
-              <Label htmlFor="pocket-csv">Pocket CSV</Label>
-              <Input
-                id="pocket-csv"
-                accept=".csv"
-                type="file"
-                ref={inputRef}
-                onChange={handleFileChange}
-                disabled={isLoading}
-              />
-              <p className="text-muted-foreground text-sm">Select the CSV file you exported from Pocket.</p>
-            </div>
-
-            <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
-              <div className="mb-2 flex items-center gap-2">
-                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-500">
-                  <span className="text-xs font-semibold text-white">i</span>
-                </div>
-                <h3 className="text-lg font-semibold tracking-tight dark:text-blue-200">What will be imported:</h3>
-              </div>
-              <ul className="mt-3 ml-4 list-disc space-y-2 text-sm">
-                <li>Bookmark URLs, titles and tags.</li>
-              </ul>
-            </div>
+          ))}
+        </TabsList>
+        {sources.map(({ title, id, label, description, accept }) => (
+          <TabsContent key={title} value={title} className="space-y-2">
+            <Label htmlFor={id}>{label}</Label>
+            <Input
+              id={id}
+              accept={accept}
+              type="file"
+              ref={inputRef}
+              onChange={handleFileChange}
+              disabled={isLoading}
+            />
+            <p className="text-muted-foreground text-sm leading-relaxed">{description}</p>
           </TabsContent>
-
-          <TabsContent value={ImportSource.BROWSER} className="mt-4 space-y-4">
-            <div className="space-y-3">
-              <Label htmlFor="browser-bookmarks-html">Bookmarks HTML or Favolink JSON</Label>
-              <Input
-                id="browser-bookmarks-html"
-                accept=".html,.htm,.json"
-                type="file"
-                ref={inputRef}
-                onChange={handleFileChange}
-                disabled={isLoading}
-              />
-              <p className="text-muted-foreground text-sm">Select your exported bookmarks file in HTML or JSON format.</p>
-              <p className="text-muted-foreground text-sm">
-                Exports from <IconBrandChrome className="ml-1 inline h-4 w-4 align-text-top" /> Chrome,
-                <IconBrandFirefox className="ml-1 inline h-4 w-4 align-text-top" /> Firefox,
-                <IconBrandSafari className="ml-1 inline h-4 w-4 align-text-top" /> Safari,
-                <IconBrandEdge className="ml-1 inline h-4 w-4 align-text-top" /> Edge, and most other browsers are
-                supported.
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
-              <div className="mb-2 flex items-center gap-2">
-                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-500">
-                  <span className="text-xs font-semibold text-white">i</span>
-                </div>
-                <h3 className="text-lg font-semibold tracking-tight dark:text-blue-200">What will be imported:</h3>
-              </div>
-              <ul className="mt-3 ml-4 list-disc space-y-2 text-sm">
-                <li>All browser bookmarks and folders.</li>
-                <li>Bookmark folders will be converted to tags.</li>
-                <li>Folder hierarchy will be preserved. Nested folders will become nested tags.</li>
-                              </ul>
-            </div>
-          </TabsContent>
-
-          <TabsContent value={ImportSource.RAINDROP_IO} className="mt-4 space-y-4">
-            <div className="space-y-3">
-              <Label htmlFor="raindropio-bookmarks-html">Raindrop.io HTML File</Label>
-              <Input
-                id="raindropio-bookmarks-html"
-                accept=".html,.htm"
-                type="file"
-                ref={inputRef}
-                onChange={handleFileChange}
-                disabled={isLoading}
-              />
-              <p className="text-muted-foreground text-sm">
-                Select your exported Raindrop.io bookmarks file in HTML format.
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
-              <div className="mb-2 flex items-center gap-2">
-                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-500">
-                  <span className="text-xs font-semibold text-white">i</span>
-                </div>
-                <h3 className="text-lg font-semibold tracking-tight dark:text-blue-200">What will be imported:</h3>
-              </div>
-              <ul className="mt-3 ml-4 list-disc space-y-2 text-sm">
-                <li>All Raindrop.io bookmarks, collections and tags.</li>
-                <li>Bookmark collections will be converted to tags.</li>
-                              </ul>
-            </div>
-          </TabsContent>
-        </Tabs>
-      </CardContent>
-      <CardFooter className="flex flex-col gap-2">{!onSuccess&&<div className="flex gap-2">{['JSON','HTML'].map(format=><Button key={format} variant="outline" onClick={()=>store.exportBookmarks(format)}>Export {format}</Button>)}</div>}
-        <Button className="w-full" onClick={submit} disabled={!selectedFile || isLoading} type="submit">
-          {isLoading && <Spinner />}
-          Import {activeTab} Bookmarks
-        </Button>
-      </CardFooter>
-    </Card>
+        ))}
+      </Tabs>
+      <Button className="justify-self-end" onClick={submit} disabled={!selectedFile || isLoading} type="submit">
+        {isLoading && <Spinner />}
+        Import {activeTab} Bookmarks
+      </Button>
+    </section>
   );
 };

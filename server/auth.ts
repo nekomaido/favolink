@@ -1,3 +1,5 @@
+import { credentials, bytes, derive, hash } from "./credentials";
+export { hash } from "./credentials";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
@@ -12,39 +14,6 @@ export type Env = {
   Variables: { username: string };
 };
 export const app = new Hono<Env>().basePath("/api/v1");
-const credentials = z.object({
-  username: z.string().trim().min(1).max(64),
-  password: z.string().min(12).max(256),
-});
-const bytes = (s: string) => new TextEncoder().encode(s);
-const hex = (b: ArrayBuffer) =>
-  Array.from(new Uint8Array(b), (v) => v.toString(16).padStart(2, "0")).join(
-    "",
-  );
-export async function hash(s: string) {
-  return hex(await crypto.subtle.digest("SHA-256", bytes(s)));
-}
-async function derive(password: string, salt: string) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    bytes(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"],
-  );
-  return hex(
-    await crypto.subtle.deriveBits(
-      {
-        name: "PBKDF2",
-        hash: "SHA-256",
-        salt: bytes(salt),
-        iterations: 100000,
-      },
-      key,
-      256,
-    ),
-  );
-}
 app.onError((e, c) => {
   if (e instanceof z.ZodError)
     return c.json(
@@ -52,15 +21,17 @@ app.onError((e, c) => {
       400,
     );
   if (e instanceof SyntaxError) return c.json({ error: "Invalid input" }, 400);
-  if (/constraint/i.test(e.message))
+  if (
+    /constraint/i.test(e.message) ||
+    (e.cause instanceof Error && /constraint/i.test(e.cause.message))
+  )
     return c.json(
       {
-        error:
-          "Duplicate address or tag, or invalid relationship. Move nested tags before deleting.",
+        error: "Duplicate bookmark, tag or folder, or invalid destination.",
       },
       409,
     );
-  console.error(e.name, e.message.slice(0, 100));
+  console.error(e.name, e.message.split("\n")[0].slice(0, 100));
   return c.json({ error: "Request failed" }, 500);
 });
 app.use("*", async (c, next) => {
@@ -139,9 +110,7 @@ app.use("*", async (c, next) => {
         bytes(owner.password),
         bytes(
           await derive(
-            change
-              ? z.string().max(256).parse(input.current)
-              : password,
+            change ? z.string().max(256).parse(input.current) : password,
             owner.salt,
           ),
         ),

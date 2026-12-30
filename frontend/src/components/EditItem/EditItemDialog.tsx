@@ -17,13 +17,13 @@ export const EditItemDialog = observer(() => {
           e.preventDefault();
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
+          if (e.key === 'Escape' && !e.defaultPrevented) {
             store.setIsItemModalOpen(false);
           }
         }}
         aria-describedby={undefined}
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="w-[100dvw] max-w-6xl rounded-none p-0 md:w-[95dvw] md:rounded-lg"
+        className="w-[100dvw] max-w-6xl rounded-none p-0 md:w-[95dvw] md:rounded-xl"
       >
         <DialogTitle className="sr-only">Edit Item</DialogTitle>
         <EditItemForm isCloseWindowOnSubmit={false} item={item} />
