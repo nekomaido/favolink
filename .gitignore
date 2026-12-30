@@ -1,2 +1,9 @@
+node_modules/
+dist/
+dist-test/
+.wrangler/
+.dev.vars*
+.env*
+*.log
 .idea/
-/vendor/
+.playwright/

@@ -1,3 +1,5 @@
+import {SettingsStorage} from './SettingsStorage';
+import {HardDrive} from 'lucide-react';
 import * as React from 'react';
 import { ChevronLeft, ChevronRight, Import, InfoIcon, Keyboard, Share2 } from 'lucide-react';
 
@@ -23,11 +25,13 @@ export const SettingsDialog = observer(() => {
       id: 'integrations',
       title: 'Integrations',
       icon: Share2,
-      component: <SettingsIntegrations source="settings" />,
+      component: <SettingsIntegrations />,
       warningMessage: null,
     },
     { id: 'import', title: 'Import', icon: Import, component: <SettingsImport />, warningMessage: null },
     {
+      id:'storage',title:'Storage',icon:HardDrive,component:<SettingsStorage/>,warningMessage:null
+    },{
       id: 'about',
       title: 'About',
       icon: InfoIcon,

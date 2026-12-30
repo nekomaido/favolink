@@ -11,7 +11,7 @@ import { Spinner } from '@/components/ui/spinner.tsx';
 import * as React from 'react';
 import { StoreContext } from '@/store/storeContext.ts';
 
-const formSchema = z.object({
+const formSchema = z.object({current:z.string().min(1),
   username: z
     .string()
     .min(2, { message: 'Username must be at least 2 characters.' })
@@ -23,7 +23,7 @@ export const UserUsernameEdit = () => {
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
+    defaultValues: {current:'',
       username: store.user.username ?? '',
     },
   });
@@ -37,7 +37,7 @@ export const UserUsernameEdit = () => {
           <CardHeader>
             <CardTitle className="text-lg">Change Username</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-4"><label>Current password<Input type="password" autoComplete="current-password" required {...form.register('current')}/></label>
             <div className="flex flex-col gap-3">
               <FormField
                 control={form.control}

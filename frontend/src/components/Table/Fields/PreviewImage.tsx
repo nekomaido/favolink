@@ -17,15 +17,7 @@ export const PreviewImage = ({
   className?: string;
 }) => {
   const [isLoaded, setIsLoaded] = React.useState<boolean | null>(null); // null for loading in progress, true for success, false for failure
-  const urlObject = new URL('/content/fetch-image', window.location.origin);
-  urlObject.searchParams.set('image-url', encodeURI(imageUrl));
-
-  if (item) {
-    urlObject.searchParams.set('item-id', item.id);
-    urlObject.searchParams.set('cache-key', item.updated_at);
-  }
-
-  const imageLocalURL = urlObject.toString();
+  const imageLocalURL=item?.id && item.image===imageUrl?'/api/v1/images/'+item.id+'?v='+encodeURIComponent(item.updated_at):'/api/v1/preview?url='+encodeURIComponent(imageUrl);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

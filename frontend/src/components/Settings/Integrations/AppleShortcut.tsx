@@ -1,28 +1,27 @@
-import * as React from 'react';
-import { StoreContext } from '@/store/storeContext.ts';
-import { buildGoLinkURL } from '@/lib/utils.ts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card.tsx';
-import { Button, buttonVariants } from '@/components/ui/button.tsx';
-import { observer } from 'mobx-react-lite';
+import { Button } from '@/components/ui/button.tsx';
+import { toast } from 'sonner';
 import { InstallStep } from './InstallStep.tsx';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible.tsx';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.tsx';
 import { IconDeviceDesktop, IconDeviceMobile, IconDeviceTablet } from '@tabler/icons-react';
-import { ChevronRightIcon, Layers2, ArrowDownToLine } from 'lucide-react';
+import { ChevronRightIcon, Layers2, Copy } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile.ts';
 
-export const AppleShortcut = observer(({ onSuccess, source }: { onSuccess?: () => void; source: string }) => {
-  const store = React.useContext(StoreContext);
+export const AppleShortcut = ({ onSuccess }: { onSuccess?: () => void }) => {
   const isMobile = useIsMobile();
   const defaultOpenTab = isMobile ? 'ios' : 'macos';
 
-  const buildLink = (path: string) => {
-    return buildGoLinkURL(path, {
-      app_version: store?.appInfo?.installed_version ?? 'unknown',
-      utm_campaign: `${source}_integrations_page_link`,
-    });
+  const prefix = window.location.origin + '/create-item?url=';
+  const copyPrefix = async () => {
+    try {
+      await navigator.clipboard.writeText(prefix);
+      toast.success('Favolink URL prefix copied');
+      onSuccess?.();
+    } catch {
+      toast.error('Select the URL prefix to copy it manually.');
+    }
   };
-
   return (
     <Card className="gap-5">
       <CardHeader className="flex flex-row items-start gap-4 space-y-0">
@@ -37,104 +36,33 @@ export const AppleShortcut = observer(({ onSuccess, source }: { onSuccess?: () =
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-col items-start gap-4">
-          <a
-            href={buildLink('shortcut-apple-os')}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ variant: 'outline', size: 'default', className: 'w-full sm:w-auto' })}
-            onClick={onSuccess}
-          >
-            <ArrowDownToLine className="h-4 w-4" />
-            Install Shortcut
-          </a>
+        <div className="flex flex-col items-start gap-3">
+          <code className="bg-muted max-w-full rounded px-2 py-1 text-sm break-all select-all">{prefix}</code>
+          <Button variant="outline" onClick={copyPrefix}>
+            <Copy />
+            Copy shortcut URL prefix
+          </Button>
         </div>
         <div className="flex flex-col gap-1.5">
           <Collapsible className="data-[state=open]:border-border data-[state=open]:bg-muted/40 rounded-md border border-transparent">
             <CollapsibleTrigger asChild>
               <Button variant="ghost" className="group w-full justify-start">
                 <ChevronRightIcon className="mr-2 h-4 w-4 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-90" />
-                How to install?
+                How to set up Add to Favolink
               </Button>
             </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-6 p-4">
-              <Tabs defaultValue={defaultOpenTab} className="w-full">
-                <TabsList className="flex w-full">
-                  <TabsTrigger value="macos" className="flex-2/5 gap-2 md:flex-1">
-                    <IconDeviceDesktop className="h-4 w-4" />
-                    <span className="font-medium">Mac</span>
-                  </TabsTrigger>
-                  <TabsTrigger value="ios" className="flex-3/5 gap-2 md:flex-1">
-                    <IconDeviceMobile className="h-4 w-4 shrink-0" /> iPhone /
-                    <IconDeviceTablet className="h-4 w-4 shrink-0" /> iPad
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="macos" className="space-y-6 pt-4">
-                  <div className="space-y-2">
-                    {[
-                      <>
-                        Click <span className="font-semibold">Install Shortcut</span> button above and then{' '}
-                        <span className="font-semibold">Get Shortcut</span> on the Apple website.
-                      </>,
-                      <>
-                        Click <span className="font-semibold">Add Shortcut...</span> in the Apple Shortcuts app.
-                      </>,
-                      <>
-                        Provide your Faved URL (
-                        <input
-                          type="text"
-                          readOnly
-                          value={window.location.origin}
-                          size={window.location.origin.length}
-                          className="bg-background inline-block field-sizing-content cursor-text rounded border px-2 py-0.5 font-mono text-sm select-all"
-                          onClick={(e) => e.currentTarget.select()}
-                        />
-                        ) when prompted.
-                      </>,
-                      <>
-                        The <span className="font-semibold">Add to Faved</span> action will now appear in your Share
-                        Sheet and Services menu.
-                      </>,
-                    ].map((text, index) => (
-                      <InstallStep key={index} text={text} index={index} />
-                    ))}
-                  </div>
-                </TabsContent>
-                <TabsContent value="ios" className="space-y-2 pt-4">
-                  <div className="space-y-2">
-                    {[
-                      <>
-                        Click <span className="font-semibold">Install Shortcut</span> button above.
-                      </>,
-                      <>
-                        Click <span className="font-semibold">Set Up Shortcut</span> in the Apple Shortcuts app.
-                      </>,
-                      <>
-                        Provide your Faved URL (
-                        <input
-                          type="text"
-                          readOnly
-                          value={window.location.origin}
-                          size={window.location.origin.length}
-                          className="bg-background inline-block field-sizing-content cursor-text rounded border px-2 py-0.5 font-mono text-sm select-all"
-                          onClick={(e) => e.currentTarget.select()}
-                        />
-                        ) when prompted.
-                      </>,
-                      <>
-                        The <span className="font-semibold">Add to Faved</span> action will now appear in your Share
-                        Sheet.
-                      </>,
-                    ].map((text, index) => (
-                      <InstallStep key={index} text={text} index={index} />
-                    ))}
-                  </div>
-                </TabsContent>
-              </Tabs>
-
-              <p className="text-muted-foreground mt-4 space-y-2 border-t pt-4 text-xs leading-relaxed">
-                <b>Tip:</b> Ensure iCloud sync is enabled for the Shortcuts app to have it available on all your Apple
-                devices.
+            <CollapsibleContent className="space-y-4 p-4">
+              {[
+                'In Apple Shortcuts, create a shortcut named Add to Favolink. In Details, enable Show in Share Sheet and accept URLs. On Mac you can also enable Use as Quick Action in the Services menu.',
+                'Add the URL Encode action and choose Shortcut Input.',
+                'Add a Text action. Paste the prefix above, then insert the encoded URL variable immediately after the equals sign.',
+                'Add Open URLs with the Text result and save your shortcut. Try sharing a link, then review the bookmark in Favolink and select Save.',
+              ].map((text, index) => (
+                <InstallStep key={index} text={text} index={index} />
+              ))}
+              <p className="text-muted-foreground text-sm">
+                Use a Favolink address that your Apple device can reach. A local address such as 127.0.0.1 only works on
+                the computer running Favolink.
               </p>
             </CollapsibleContent>
           </Collapsible>
@@ -167,13 +95,13 @@ export const AppleShortcut = observer(({ onSuccess, source }: { onSuccess?: () =
                         Open the <span className="font-semibold">Services</span> menu.
                       </>,
                       <>
-                        Select <span className="text-foreground font-medium">Add to Faved</span> to send the selected
-                        link to Faved.
+                        Select <span className="text-foreground font-medium">Add to Favolink</span> to send the selected
+                        link to Favolink.
                       </>,
                       <>
                         Optionally, add notes and tags, then click <span className="font-semibold">Save</span>.
                       </>,
-                      'The selected link will be stored and available in Faved.',
+                      'The selected link will be stored and available in Favolink.',
                     ].map((text, index) => (
                       <InstallStep key={index} text={text} index={index} />
                     ))}
@@ -190,10 +118,10 @@ export const AppleShortcut = observer(({ onSuccess, source }: { onSuccess?: () =
                       </>,
                       <>
                         Select <span className="font-semibold">Shortcuts</span> first, then choose{' '}
-                        <span className="text-foreground font-medium">Add to Faved</span>.
+                        <span className="text-foreground font-medium">Add to Favolink</span>.
                       </>,
                       <>Optionally, add notes and tags, then click Save.</>,
-                      <>The webpage will be stored and available in Faved.</>,
+                      <>The webpage will be stored and available in Favolink.</>,
                     ].map((text, index) => (
                       <InstallStep key={index} text={text} index={index} />
                     ))}
@@ -210,13 +138,13 @@ export const AppleShortcut = observer(({ onSuccess, source }: { onSuccess?: () =
                       Tap the browser's <span className="font-semibold">Share</span> button.
                     </>,
                     <>
-                      Select <span className="font-semibold">Add to Faved</span> to send the current page or link to
-                      Faved.
+                      Select <span className="font-semibold">Add to Favolink</span> to send the current page or link to
+                      Favolink.
                     </>,
                     <>
                       Optionally, add notes and tags, then click <span className="font-semibold">Save</span>.
                     </>,
-                    'The webpage will be stored and available in Faved.',
+                    'The webpage will be stored and available in Favolink.',
                   ].map((text, index) => (
                     <InstallStep key={index} text={text} index={index} />
                   ))}
@@ -228,4 +156,4 @@ export const AppleShortcut = observer(({ onSuccess, source }: { onSuccess?: () =
       </CardContent>
     </Card>
   );
-});
+};

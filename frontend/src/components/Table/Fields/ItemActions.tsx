@@ -44,7 +44,7 @@ export const ItemsActions = ({ row }) => {
 
   return (
     <div className="flex gap-1">
-      <Button onClick={handleEdit} variant="outline" className="onhover-visible">
+      <Button aria-label="Edit bookmark" onClick={handleEdit} variant="outline" className="onhover-visible">
         <Maximize />
       </Button>
       <DropdownMenu>

@@ -15,18 +15,14 @@ export const EditItem = observer(() => {
   const [searchParams] = useSearchParams();
 
   useEffect(() => {
-    if (store.items.length > 0) {
-      setIsLoading(false);
-      return;
-    }
     const loadData = async () => {
-      await store.fetchItems();
+      await Promise.all([store.fetchItems('id='+itemID),store.fetchTags()]);
       setIsLoading(false);
     };
 
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [itemID]);
 
   const item = useMemo(() => {
     return store.items.find((item) => item.id === itemID);

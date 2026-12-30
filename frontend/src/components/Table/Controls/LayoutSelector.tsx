@@ -12,13 +12,13 @@ export const LayoutSelector = ({ layout, onChange }: { layout: LayoutType; onCha
       className="flex w-full justify-center"
       onValueChange={(value: LayoutType) => value && onChange(value)}
     >
-      <ToggleGroupItem value="list" className="flex-1">
+      <ToggleGroupItem aria-label="list layout" value="list" className="flex-1">
         <LayoutList />
       </ToggleGroupItem>
-      <ToggleGroupItem value="cards" className="flex-1">
+      <ToggleGroupItem aria-label="cards layout" value="cards" className="flex-1">
         <CardsIcon />
       </ToggleGroupItem>
-      <ToggleGroupItem value="table" className="flex-1">
+      <ToggleGroupItem aria-label="table layout" value="table" className="flex-1">
         <TableIcon />
       </ToggleGroupItem>
     </ToggleGroup>

@@ -12,12 +12,12 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Spinner } from '@/components/ui/spinner.tsx';
 
 const formSchema = z
-  .object({
-    password: z.string().min(6, {
-      message: 'Password must be at least 6 characters.',
+  .object({current:z.string().min(1),
+    password: z.string().min(12, {
+      message: 'Password must be at least 12 characters.',
     }),
-    confirm_password: z.string().min(6, {
-      message: 'Password must be at least 6 characters.',
+    confirm_password: z.string().min(12, {
+      message: 'Password must be at least 12 characters.',
     }),
   })
   .refine((data) => data.password === data.confirm_password, {
@@ -30,7 +30,7 @@ export function UserPasswordEdit() {
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
+    defaultValues: {current:'',
       password: '',
       confirm_password: '',
     },
@@ -51,7 +51,7 @@ export function UserPasswordEdit() {
           <CardHeader>
             <CardTitle className="text-lg">Change Password</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-4"><label>Current password<Input type="password" autoComplete="current-password" required {...form.register('current')}/></label>
             <FormField
               control={form.control}
               name="password"

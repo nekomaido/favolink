@@ -1,4 +1,3 @@
-import { Button } from '@/components/ui/button.tsx';
 import { observer } from 'mobx-react-lite';
 import { useContext } from 'react';
 import { StoreContext } from '@/store/storeContext.ts';
@@ -20,9 +19,6 @@ export const SetupAuth = observer(() => {
     <Onboarding currentStepIndex={0}>
       <UserCreate onSuccess={() => navigate(nextStep)} />
 
-      <Button variant="link" onClick={() => navigate(nextStep)}>
-        Skip for now
-      </Button>
     </Onboarding>
   );
 });

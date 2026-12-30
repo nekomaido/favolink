@@ -1,105 +1,61 @@
+# Favolink
 
-  
-#  <img height="27px" src="https://github.com/user-attachments/assets/f96ecc14-bc29-4769-828e-c94cb3c87b9e" /> Faved
+A private, single-owner bookmark manager. The browser interface uses React, MobX, Vite and TanStack Query. One Hono Worker serves the API alongside static assets. D1 stores the library and full-text index. A private R2 bucket caches previews by image URL.
 
-A private open-source bookmark manager built to handle large collections and advanced use cases. Optimized for ease-of-use and efficiency.
+## Local setup
 
-<div align="center">
-  
-  🧪 **[Try Live Demo](https://demo.faved.to/?utm_source=github.com&utm_medium=readme)** | 🌐 **[Visit Website](https://faved.to/?utm_source=github.com&utm_medium=readme)** | 📖 **[Read the Docs](https://faved.to/docs/getting-started/introduction?utm_source=github.com&utm_medium=readme)**
-</div>
+Use Node.js 24 or newer with npm. From the project root run
 
+```sh
+npm ci
+npm run dev
+```
 
-<div align="center">
-  
-  📚 **[Blog](https://faved.to/blog?utm_source=github.com&utm_medium=readme)** | 𝕏 **[Twitter](https://x.com/FavedTool)** | 💬 **[Discord](https://discord.gg/VZrtc8vWp7)**
-</div>
+Open http://127.0.0.1:8787 and create the owner account. Use a password of at least 12 characters. No default credentials are supplied. The SQL file initializes a fresh database and is safe to rerun. There is no upgrade or migration path from the PHP version.
 
-<img width="1660" height="1004" alt="screenshot-list-desktop-mobile-safari" src="https://github.com/user-attachments/assets/24b08a59-61dd-48a4-a954-d58375fb3c57" />
+Wrangler stores local data under `.wrangler/state`. Keep this directory private. The dev command builds the client once and watches Worker changes. Run `npm run build` after changing the client and reload the page.
 
-## Features
+### Chrome extension
 
-### 🏷️ Advanced Tagging
+The [Favolink Clipper development guide](extension/README.md) covers setup, permissions, keyboard shortcuts and tests. Run `npm run extension:build` and load `extension/dist` as an unpacked extension. Run `npm run extension:dev` to watch extension sources.
 
-* Organize bookmarks with **nested tags** for structured grouping (e.g., place *Go* and *Python* under *Programming Languages → Backend*)
-* **Customize tags** with color and description *(icons — coming soon)*
-* **Search and filter tags** directly from the sidebar
-* Optional **tag rollup** to include items from child tags
-* **Pin frequently used tags** for quick access
+### Website previews
 
-### 🤖 Smart Bookmark Management
+The dev command starts a loopback-only Node helper for public website previews. It checks the resolved addresses at each redirect and connects to a verified public IP. No per-domain configuration is needed. Use npm run dev so the local helper starts with Wrangler. Use **the download icon beside the URL** in the editor or **Refetch metadata** on selected bookmarks. Manual saves work without network access. Responses are capped at 2 MB. Images load on demand through the authenticated API. The cache budget is 8 GB per installation and covers tracked objects only. It is not an account billing limit.
 
-* **Automatic fetching** of titles, descriptions, and preview images
-* **Duplicate detection** when adding bookmarks
-* **Automated tagging** *(planned)*
+### Library
 
-### ⚡ Powerful UI Designed for Efficiency
+- Create tags from the bookmark editor. Use the sidebar tag menu to change colors, pin tags or set a parent. Use page selection for batch actions.
+- Search matches word prefixes in titles, addresses, descriptions and notes. The tag tree filters results independently. Choose 10, 25, 50 or 100 items per page.
+- Settings imports Netscape bookmark HTML, Pocket CSV with url or given_url, and Favolink JSON. Import runs in the open browser tab. Completed records remain if interrupted. Existing URLs are skipped.
+- JSON export preserves bookmark fields and tag relationships. Restoring assigns fresh IDs and timestamps. HTML export is for browser interchange. Neither includes account credentials or cached image bytes.
 
-* All major actions — bookmark and tag search, filtering, and editing — in one click away with no need to navigate between screens
-* Fully responsive — works perfectly on mobile, tablet, and desktop
-* Installable as a **PWA** for an app-like, near-native experience on mobile
-* System-synced **Light/Dark mode**
-* **Instant search** and flexible **sorting**
-* **Bulk actions** (deleting, refetching, tagging)
-* Customizable **layouts (card/list/table), fields, and sidebar**
+## Verification
 
-### 🔗 Integrations
+```sh
+npm run check
+npm test
+```
 
-* [Chrome browser extension](https://chromewebstore.google.com/detail/faved-%E2%80%94-save-bookmarks-li/lejmncpaclknlpnpfinmpnfppaokidmi)
-* **Lightweight browser bookmarklet** — save securely from any browser without extensions
-* **Apple Shortcuts** — integrate into native share sheet on iOS/MacOS/iPadOS
+The test command builds the frontend and runs an isolated local Worker on port 18789 using temporary D1 and R2 state. Install Chrome, or set BROWSER_CHANNEL to msedge if Edge is installed. Set API_ONLY=1 to omit browser checks. Mock website responses exercise HTML parsing and R2 without external traffic. The test runner removes its own state after shutdown.
 
-### 📥 Import & Migration
+## Files
 
-* Import from **Chrome, Safari, Firefox, Edge** with the original folder structure preserved thanks to nested tags
-* Migrate from **Raindrop.io, Pocket,** and other tools retaining original collections, tags and other data
+| Path | Responsibility |
+| --- | --- |
+| frontend/src | Favolink React views, forms and application state |
+| src | Worker API client, import and export |
+| shared.ts | Shared Zod schemas |
+| server/auth.ts | Setup, authentication, rate limiting and sessions |
+| server/index.ts | Bookmarks, tag tree, search and bulk actions |
+| server/media.ts | Outbound fetch, metadata parsing and cache management |
+| schema.sql | Initial D1 tables, indexes and FTS5 triggers |
+| wrangler.jsonc | Local Worker configuration and binding names |
 
+## Visual identity
 
+The app and Clipper share [the Favolink vector mark](public/favolink.svg). Run `npm run brand:icons` after editing the SVG, then rebuild the app and extension. The MIT license and original copyright notice are in [LICENSE](LICENSE).
 
-## Overview video
+## Hosting considerations
 
-https://github.com/user-attachments/assets/0ecbf26a-9ed8-49d9-a5ce-33d471c06fdf
-
-
-## Get started
-
-- [Self-host for free](https://faved.to/docs/getting-started/installation?utm_source=github.com&utm_medium=readme) with no external dependencies. All data is stored locally.
-- [Start in the Cloud](https://app.faved.to/signup?utm_source=github.com&utm_medium=readme) with zero setup, automatic backups and support. Your data is secured with encryption.
-
-## Documentation
-
-- [Introduction](https://faved.to/docs/getting-started/introduction?utm_source=github.com&utm_medium=readme)
-- [Installation](https://faved.to/docs/getting-started/installation?utm_source=github.com&utm_medium=readme)
-- [Updating](https://faved.to/docs/getting-started/updating?utm_source=github.com&utm_medium=readme)
-- [Installing as a PWA app	](https://faved.to/docs/getting-started/installing-as-a-pwa-app?utm_source=github.com&utm_medium=readme)
-- [Using browser bookmarklet](https://faved.to/docs/getting-started/using-browser-bookmarklet?utm_source=github.com&utm_medium=readme)
-- [Saving with Apple shortcut](https://faved.to/docs/getting-started/saving-with-apple-shortcut?utm_source=github.com&utm_medium=readme)
-- [Adding and editing bookmarks](https://faved.to/docs/guides/adding-and-editing-bookmarks?utm_source=github.com&utm_medium=readme)
-- [Importing bookmarks](https://faved.to/docs/guides/importing-bookmarks?utm_source=github.com&utm_medium=readme)
-- [Organizing with tags](https://faved.to/docs/guides/organizing-with-tags?utm_source=github.com&utm_medium=readme)
-- [Finding and viewing bookmarks](https://faved.to/docs/guides/finding-and-viewing-bookmarks?utm_source=github.com&utm_medium=readme)
-- [Bulk actions](https://faved.to/docs/guides/bulk-actions?utm_source=github.com&utm_medium=readme)
-- [Changelog](https://github.com/denho/faved/releases)
-
-
-## Project Structure
-
-- `/controllers`: Application controllers
-- `/frontend`: React frontend source files
-- `/framework`: Core framework components
-- `/models`: Data models
-- `/public`: Web-accessible files
-- `/storage`: Database storage
-- `/utils`: Utility classes
-- `/views`: HTML templates
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
-
-## Credits
-
-Faved uses only open source packages:
-
-- TypeScript, React, Tailwind, Shadcn UI and Vite for the frontend.
-- PHP 8, SQLite and Apache for the backend.
+The checked-in D1 identifier is a placeholder. Local work requires no live buckets or databases. Before a separate production rollout, provision a database and private bucket, configure the bindings, initialize the schema and set a strong SETUP_KEY Worker secret for the first account. Keep the test fixture flag unset. Verify outbound URL policy, password hashing costs and platform quotas on the intended hosting plan before opening access. The CI workflow tests only and does not publish resources.

@@ -1,0 +1,91 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light dark;
+  --border: color-mix(in srgb, CanvasText 15%, Canvas);
+  --muted: color-mix(in srgb, CanvasText 70%, Canvas);
+}
+body {
+  margin: 0;
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
+  color: CanvasText;
+  background: Canvas;
+}
+main {
+  width: min(520px, 90vw);
+  margin: 10vh auto;
+}
+header,
+footer,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  font-size: 21px;
+  letter-spacing: -0.8px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 22px;
+}
+h1 {
+  font-size: 26px;
+  letter-spacing: -0.9px;
+  margin: 32px 0 4px;
+}
+p {
+  color: var(--muted);
+  margin: 5px 0 24px;
+}
+label,
+button,
+a {
+  font-weight: 600;
+}
+input,
+button,
+kbd {
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+input[type="url"] {
+  display: block;
+  width: 100%;
+  margin: 8px 0 22px;
+}
+input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: CanvasText;
+}
+button {
+  background: CanvasText;
+  color: Canvas;
+  font-weight: 600;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+kbd {
+  font-size: 12px;
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding-top: 22px;
+}
+output {
+  display: block;
+  margin-top: 16px;
+}

@@ -4,7 +4,6 @@ import { StoreContext } from '@/store/storeContext.ts';
 import { UserCreate } from '@/components/Settings/Auth/UserCreate.tsx';
 import { UserUsernameEdit } from '@/components/Settings/Auth/UserUsernameEdit.tsx';
 import { UserPasswordEdit } from '@/components/Settings/Auth/UserPasswordEdit.tsx';
-import { UserDelete } from '@/components/Settings/Auth/UserDelete.tsx';
 
 export const SettingsAuth = observer(() => {
   const store = React.useContext(StoreContext);
@@ -20,7 +19,7 @@ export const SettingsAuth = observer(() => {
     <div className="flex flex-col gap-4">
       <UserUsernameEdit />
       <UserPasswordEdit />
-      <UserDelete />
+
     </div>
   );
 });

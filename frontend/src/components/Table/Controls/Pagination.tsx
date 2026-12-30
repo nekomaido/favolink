@@ -16,7 +16,7 @@ export function Pagination<TData>({ table }: DataTablePaginationProps<TData>) {
     });
   }, [pageIndex]);
 
-  const rowCount = table.getFilteredRowModel().rows.length;
+  const rowCount = table.getRowCount();
 
   return (
     <div className="flex flex-col gap-5 p-4">

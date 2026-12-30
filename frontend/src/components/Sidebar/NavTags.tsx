@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu.tsx';
 import { IconDotsVertical } from '@tabler/icons-react';
 
-export const NavTags = observer(({ itemIDsByTagID }: { itemIDsByTagID: Record<string, number[]> }) => {
+export const NavTags = observer(() => {
   const store = React.useContext(StoreContext);
   const prefStore = React.useContext(PreferencesStoreContext);
   const selectedTag = store.tags[store.tagFilter] ?? null;
@@ -67,11 +67,11 @@ export const NavTags = observer(({ itemIDsByTagID }: { itemIDsByTagID: Record<st
   }, [isTagSearchVisible]);
 
   const renderTag = useCallback(
-    (parentID: number, threadItemIDs = [], threadMatchesSearch = false): [React.JSX.Element[], number[], boolean] => {
+    (parentID: number, threadMatchesSearch = false): [React.JSX.Element[], boolean] => {
       const renderedTags: React.JSX.Element[] = [];
       const tags: TagType[] = allTags.filter((tag: TagType) => tag.parent === parentID) as TagType[];
 
-      let levelItemIDs = [];
+
       let levelTagsMatchSearch = false;
 
       for (const tag of tags) {
@@ -82,18 +82,7 @@ export const NavTags = observer(({ itemIDsByTagID }: { itemIDsByTagID: Record<st
         const currentTagMatchesSearch =
           isTagSearchActive && tag.title.toLowerCase().includes(tagSearchValue.toLowerCase());
 
-        const currentTagItemIDs = itemIDsByTagID[tag.id] ?? [];
-        const [renderedChildTags, childTagsItemIDs, childTagsMatchSearch] = renderTag(
-          tag.id,
-          [...threadItemIDs, ...currentTagItemIDs],
-          threadMatchesSearch || currentTagMatchesSearch
-        );
-        // Ensure we don't double count items that are assigned multiple child tags and/or current tag and child tags
-        const accountedItemIDs = new Set([
-          ...currentTagItemIDs,
-          ...(prefStore.includeNestedTagItems ? childTagsItemIDs : []),
-        ]);
-        levelItemIDs = [...levelItemIDs, ...accountedItemIDs];
+        const [renderedChildTags,childTagsMatchSearch]=renderTag(tag.id,threadMatchesSearch||currentTagMatchesSearch);
 
         if (!isTagSearchActive || currentTagMatchesSearch || childTagsMatchSearch || threadMatchesSearch) {
           const renderedTag = (
@@ -101,7 +90,7 @@ export const NavTags = observer(({ itemIDsByTagID }: { itemIDsByTagID: Record<st
               key={tag.id}
               tag={tag}
               renderedChildTags={renderedChildTags}
-              itemCount={accountedItemIDs.size}
+              itemCount={store.counts.byTag[tag.id]??0}
               isTagSelected={isTagSelected}
               isChildTagSelected={isChildTagSelected}
               childTagsMatchSearch={childTagsMatchSearch}
@@ -116,9 +105,9 @@ export const NavTags = observer(({ itemIDsByTagID }: { itemIDsByTagID: Record<st
         }
       }
 
-      return [renderedTags, levelItemIDs, levelTagsMatchSearch];
+      return [renderedTags, levelTagsMatchSearch];
     },
-    [allTags, selectedTag, store.tagFilter, prefStore.includeNestedTagItems, itemIDsByTagID, tagSearchValue]
+    [allTags, selectedTag, store.tagFilter, prefStore.includeNestedTagItems, store.counts, tagSearchValue]
   );
   const [renderedTagTree] = renderTag(0);
 

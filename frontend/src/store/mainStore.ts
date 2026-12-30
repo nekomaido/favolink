@@ -1,6 +1,23 @@
 import { makeAutoObservable } from 'mobx';
 import { toast } from 'sonner';
-import { API_ENDPOINTS } from './api';
+import { api, client } from '../../../src/api';
+import { importData, exportData } from '../../../src/transfer';
+import { type Tag, type Item } from '../../../shared';
+const display = (b: Item): ItemType => ({
+  ...b,
+  comments: b.notes,
+  created_at: new Date(b.created).toLocaleString(),
+  updated_at: new Date(b.updated).toLocaleString(),
+});
+const payload = (b: ItemType) => ({ ...b, notes: b.comments || '', tags: (b.tags || []).map(Number) });
+async function attempt<T>(job: () => Promise<T>) {
+  try {
+    return await job();
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : String(e));
+    return null;
+  }
+}
 import {
   CreateUserType,
   ItemType,
@@ -12,7 +29,7 @@ import {
   UpdateUsernameType,
   UserType,
 } from '@/lib/types.ts';
-import { getCookie } from '@/lib/utils.ts';
+
 import { preferencesStore } from './preferencesStore.ts';
 
 class MainStore {
@@ -37,66 +54,9 @@ class MainStore {
   constructor(prefStore) {
     this.prefStore = prefStore;
     makeAutoObservable(this); // Makes state observable and actions transactional
-    this.getAppInfo();
+    this.appInfo = { installed_version: '2.0.0', latest_version: null, update_available: null };
   }
 
-  runRequest = (
-    endpoint: string,
-    method: string,
-    bodyData: object | FormData,
-    defaultErrorMessage: string,
-    skipSuccessMessage: boolean = false,
-    skipErrorMessage: boolean = false
-  ) => {
-    const options = {
-      method: method,
-      headers: {
-        Accept: 'application/json',
-        'X-CSRF-TOKEN': getCookie('CSRF-TOKEN'),
-      },
-    };
-
-    if (!(bodyData instanceof FormData)) {
-      options['headers']['Content-Type'] = 'application/json';
-    }
-    if (method !== 'GET' && method !== 'HEAD') {
-      options['body'] = bodyData instanceof FormData ? bodyData : JSON.stringify(bodyData);
-    }
-
-    return fetch(endpoint, options)
-      .then((response) => {
-        if (response.ok) {
-          return response.json();
-        }
-
-        if (response.status === 424) {
-          this.setIsSetupRequired(true);
-          this.setIsAuthRequired(false);
-        } else if (response.status === 401) {
-          this.setIsSetupRequired(false);
-          this.setIsAuthRequired(true);
-        }
-
-        return response.json().then((data) => {
-          throw new Error(data.message || `HTTP error! status: ${response.status}`);
-        });
-      })
-      .then((data) => {
-        if (typeof data.message !== 'undefined' && !skipSuccessMessage) {
-          toast.success(data.message, { position: 'top-center' });
-        }
-        return data;
-      })
-      .catch((reason) => {
-        if (!skipErrorMessage) {
-          toast.error(reason instanceof Error ? reason.message : defaultErrorMessage, {
-            position: 'top-center',
-          });
-        }
-
-        return null;
-      });
-  };
   setIsSetupRequired = (val: boolean) => {
     this.isSetupRequired = val;
   };
@@ -177,73 +137,6 @@ class MainStore {
   setIsAuthRequired = (val: boolean) => {
     this.isAuthRequired = val;
   };
-  fetchTags = async () => {
-    return this.runRequest(API_ENDPOINTS.tags.list, 'GET', {}, 'Error fetching tags').then((data) => {
-      if (data === null) {
-        return;
-      }
-      this.setTags(data);
-    });
-  };
-  createTag = async (title: string): Promise<number | null> => {
-    const response = await this.runRequest(API_ENDPOINTS.tags.create, 'POST', { title }, 'Error creating tag');
-
-    if (response === null || !response?.data?.tag_id) {
-      return null;
-    }
-
-    await this.fetchTags();
-
-    return response.data.tag_id;
-  };
-  onDeleteTag = async (tagID: number) => {
-    return this.runRequest(API_ENDPOINTS.tags.deleteTag(tagID), 'DELETE', {}, 'Error deleting tag').finally(() => {
-      this.fetchTags();
-      this.fetchItems();
-    });
-  };
-  updateTag = async (tagID: number, parent: number, title: string, description: string) => {
-    const response = await this.runRequest(
-      API_ENDPOINTS.tags.update(tagID),
-      'PATCH',
-      { parent, title, description },
-      'Error updating tag'
-    );
-
-    if (response === null) {
-      return false;
-    }
-
-    this.fetchTags();
-    return true;
-  };
-  onChangeTagColor = async (tagID: number, color: string) => {
-    return this.runRequest(
-      API_ENDPOINTS.tags.updateColor(tagID),
-      'PATCH',
-      { color },
-      'Error updating tag color'
-    ).finally(() => {
-      const tag = { ...this.tags[tagID], color };
-      this.tags = { ...this.tags, [tagID]: tag };
-    });
-  };
-  updateTagPinned = async (tagID: number, pinned: boolean) => {
-    const response = await this.runRequest(
-      API_ENDPOINTS.tags.updatePinned(tagID),
-      'PATCH',
-      { pinned },
-      'Error updating tag pinned'
-    );
-    if (response === null) {
-      return false;
-    }
-
-    const tag = { ...this.tags[tagID], pinned };
-    this.tags = { ...this.tags, [tagID]: tag };
-    return true;
-  };
-
   setItems = (val: ItemType[]) => {
     this.items = val;
   };
@@ -268,35 +161,75 @@ class MainStore {
   setPreSelectedItemSettingsModal = (val: string) => {
     this.preSelectedItemSettingsModal = val;
   };
-  fetchItems = async () => {
-    return await this.runRequest(API_ENDPOINTS.items.list, 'GET', {}, 'Failed to fetch items').then((data) => {
-      if (data === null) {
-        return;
-      }
-      this.setItems(data);
+  total = 0;
+  counts = { all: 0, untagged: 0, byTag: {} as Record<number, number> };
+  query = '';
+  loaded = false;
+  generation = 0;
+  fetchTags = () =>
+    attempt(async () => {
+      const rows = await api<Tag[]>('tags');
+      this.setTags(Object.fromEntries(rows.map((t) => [t.id, { ...t, parent: t.parent ?? 0 }])) as TagsObjectType);
     });
+  fetchItems = (query = this.query) =>
+    attempt(async () => {
+      this.query = query;
+      const request = ++this.generation;
+      const page = await client.fetchQuery({
+        queryKey: ['page', query],
+        staleTime: 0,
+        queryFn: () => api<{ items: Item[]; total: number }>('bookmarks?' + query),
+      });
+      if (request !== this.generation) return;
+      this.loaded = true;
+      this.total = page.total;
+      this.setItems(page.items.map(display));
+    });
+  fetchCounts = () =>
+    attempt(async () => {
+      const deep = this.prefStore.includeNestedTagItems;
+      const data = await api<typeof this.counts>('counts?deep=' + Number(deep));
+      if (this.prefStore.includeNestedTagItems === deep) this.counts = data;
+    });
+  reload = async () => {
+    await Promise.all([this.fetchItems(), this.fetchCounts(), this.fetchTags()]);
+    return true;
   };
-  deleteItems = async (itemIds: number[]) => {
-    return await this.runRequest(
-      API_ENDPOINTS.items.deleteItems,
-      'POST',
-      {
-        'item-ids': itemIds,
-      },
-      'Failed to delete item'
-    );
-  };
-  refetchItemsMetadata = async (itemIds: number[]) => {
-    return await this.runRequest(
-      API_ENDPOINTS.items.refetchItemsMetadata,
-      'POST',
-      {
-        'item-ids': itemIds,
-      },
-      'Failed to fetch metadata'
-    );
-  };
-  updateItemsTags = async ({
+  createTag = (title: string) =>
+    attempt(async () => {
+      const t = await api<Tag>('tags', { title });
+      await this.fetchTags();
+      return t.id;
+    });
+  onDeleteTag = (id: number) =>
+    attempt(async () => {
+      await api('tags/' + id, {}, 'DELETE');
+      return this.reload();
+    });
+  patchTag = (id: number, patch: Partial<Tag>) =>
+    attempt(async () => {
+      const t = { ...this.tags[id], ...patch };
+      await api('tags/' + id, { ...t, parent: t.parent || null }, 'PATCH');
+      return this.reload();
+    });
+  updateTag = (id: number, parent: number, title: string, description: string) =>
+    this.patchTag(id, { parent, title, description });
+  onChangeTagColor = (id: number, color: string) => this.patchTag(id, { color });
+  updateTagPinned = (id: number, pinned: boolean) => this.patchTag(id, { pinned });
+  deleteItems = (ids: number[]) =>
+    attempt(async () => {
+      await api('bookmarks/bulk', { ids, action: 'delete' });
+      return this.reload();
+    });
+  refetchItemsMetadata = (ids: number[]) =>
+    attempt(async () => {
+      for (const b of this.items.filter((b) => ids.includes(b.id))) {
+        const data = await api<Pick<Item, 'title' | 'image' | 'description'>>('metadata', { url: b.url });
+        await api('bookmarks/' + b.id, { ...payload(b), ...data, title: data.title || b.title }, 'PATCH');
+      }
+      return this.reload();
+    });
+  updateItemsTags = ({
     itemIds,
     newSelectedTagsAll,
     newSelectedTagsSome,
@@ -304,217 +237,77 @@ class MainStore {
     itemIds: number[];
     newSelectedTagsAll: string[];
     newSelectedTagsSome: string[];
-  }) => {
-    return await this.runRequest(
-      API_ENDPOINTS.items.updateItemsTags,
-      'PATCH',
-      {
-        'item-ids': itemIds,
-        'tag-ids-all': newSelectedTagsAll.map((id) => parseInt(id, 10)),
-        'tag-ids-some': newSelectedTagsSome.map((id) => parseInt(id, 10)),
-      },
-      'Failed to update items tags'
-    );
-  };
-  createItem = async (data: ItemType, skipSuccessMessage: boolean = false) => {
-    data.url = encodeURI(decodeURI(data.url));
-    data.image = encodeURI(decodeURI(data.image));
-
-    const response = await this.runRequest(
-      API_ENDPOINTS.items.createItem,
-      'POST',
-      data,
-      'Failed to create item',
-      skipSuccessMessage
-    );
-
-    if (!response) {
-      return false;
-    }
-
-    this.fetchTags();
-    this.fetchItems();
-    return true;
-  };
-  updateItem = async (data: ItemType, itemId, forceImageRefetch: boolean) => {
-    data.url = encodeURI(decodeURI(data.url));
-    data.image = encodeURI(decodeURI(data.image));
-
-    const response = await this.runRequest(
-      API_ENDPOINTS.items.updateItem(itemId),
-      'PATCH',
-      {
-        ...data,
-        ...{ 'force-image-refetch': forceImageRefetch },
-      } as ItemType & { 'force-image-refetch': boolean },
-      'Failed to update item'
-    );
-    if (!response) {
-      return false;
-    }
-
-    this.fetchTags();
-    this.fetchItems();
-    return true;
-  };
-  getUser = async (noErrorEmit: boolean = false) => {
-    const response = await this.runRequest(
-      API_ENDPOINTS.settings.getUser,
-      'GET',
-      {},
-      'Failed to fetch user',
-      true,
-      noErrorEmit
-    );
-    if (response === null) {
+  }) =>
+    attempt(async () => {
+      for (const b of this.items.filter((b) => itemIds.includes(b.id))) {
+        const tags = [
+          ...newSelectedTagsAll.map(Number),
+          ...b.tags.filter((t) => newSelectedTagsSome.map(Number).includes(t)),
+        ];
+        await api('bookmarks/' + b.id, { ...payload(b), tags }, 'PATCH');
+      }
+      return this.reload();
+    });
+  createItem = (data: ItemType, skip = false) =>
+    attempt(async () => {
+      await api('bookmarks', payload(data));
+      if (!skip) toast.success('Bookmark saved');
+      return this.reload();
+    });
+  updateItem = (data: ItemType, id: number, refreshImage: boolean) =>
+    attempt(async () => {
+      await api('bookmarks/' + id, payload(data), 'PATCH');
+      if (refreshImage && data.image) await api('images/' + id, {}, 'DELETE');
+      return this.reload();
+    });
+  getUser = async (silent = false) => {
+    const me = await attempt(() => api<{ username: string | null; setup: boolean }>('auth/me'));
+    if (!me) {
+      this.setIsSetupRequired(false);
+      this.setIsAuthRequired(true);
       return null;
     }
-
-    if (!response?.data?.user) {
-      return false;
-    }
-
-    this.setUser(response.data.user);
+    this.setIsSetupRequired(me.setup);
+    this.setIsAuthRequired(!me.username && !me.setup);
+    if (!me.username) return null;
+    this.setUser({ username: me.username, id: 1 });
     return true;
-  };
-
-  createUser = async (values: CreateUserType) => {
-    const response = await this.runRequest(API_ENDPOINTS.settings.create, 'POST', values, 'Failed to create user');
-
-    if (response === null || !response?.data?.user) {
-      return false;
-    }
-
-    this.setUser(response.data.user);
-    return true;
-  };
-
-  updateUsername = async (values: UpdateUsernameType) => {
-    const response = await this.runRequest(
-      API_ENDPOINTS.settings.userName,
-      'PATCH',
-      values,
-      'Failed to update username'
-    );
-
-    if (response === null) {
-      return false;
-    }
-
-    this.setUser({ ...this.user, ...{ username: values.username } });
-    return true;
-  };
-
-  updatePassword = async (values: UpdatePasswordType) => {
-    const response = await this.runRequest(
-      API_ENDPOINTS.settings.password,
-      'PATCH',
-      values,
-      'Failed to update password'
-    );
-    if (response === null) {
-      return false;
-    }
-    return true;
-  };
-
-  deleteUser = () => {
-    return this.runRequest(API_ENDPOINTS.settings.delete, 'DELETE', {}, 'Failed to delete user').then((response) => {
-      if (response === null) {
-        return;
-      }
-      this.unsetUser();
-    });
-  };
-  logOut = () => {
-    return this.runRequest(API_ENDPOINTS.auth.logout, 'POST', {}, 'Failed to log out').then((response) => {
-      if (response === null) {
-        return;
-      }
-      this.setIsAuthRequired(true);
-    });
-  };
-
-  login = async (values: LoginType) => {
-    const response = await this.runRequest(API_ENDPOINTS.auth.login, 'POST', values, 'Failed to log in');
-
-    if (response === null || !response?.data?.user) {
-      return;
-    }
-
-    this.setIsAuthRequired(false);
-    this.setUser(response.data.user);
   };
   initializeDatabase = async () => {
-    return this.runRequest(API_ENDPOINTS.setup.setup, 'POST', {}, 'Failed to initialize database').then((response) => {
-      if (response === null) {
-        return false;
-      }
-      this.setIsAuthRequired(false);
+    this.setIsSetupRequired(false);
+    return true;
+  };
+  authenticate = (action: string, values: LoginType) =>
+    attempt(async () => {
+      const { username } = await api<{ username: string }>('auth/' + action, values);
+      this.setUser({ username, id: 1 });
       this.setIsSetupRequired(false);
+      this.setIsAuthRequired(false);
       return true;
     });
-  };
-  importPocketBookmarks = async (selectedFile: File) => {
-    return await this.importBookmarks(selectedFile, 'pocket-zip', API_ENDPOINTS.importBookmarks.pocket);
-  };
-
-  importBrowserBookmarks = async (selectedFile: File) => {
-    return await this.importBookmarks(
-      selectedFile,
-      'bookmark-file-html',
-      API_ENDPOINTS.importBookmarks.browser,
-      'browser'
-    );
-  };
-
-  importRaindropIoBookmarks = async (selectedFile: File) => {
-    return await this.importBookmarks(
-      selectedFile,
-      'bookmark-file-html',
-      API_ENDPOINTS.importBookmarks.browser,
-      'Raindrop.io'
-    );
-  };
-
-  importBookmarks = async (selectedFile: File, inputName: string, endpointUrl: string, importSourceName?: string) => {
-    const formData = new FormData();
-    formData.append(inputName, selectedFile);
-    if (importSourceName) {
-      formData.append('import-source-name', importSourceName);
-    }
-
-    return await this.runRequest(endpointUrl, 'POST', formData, 'Failed to import bookmarks').then((response) => {
-      if (response === null) {
-        return false;
-      }
+  createUser = (values: CreateUserType) => this.authenticate('setup', values);
+  login = (values: LoginType) => this.authenticate('login', values);
+  updateUsername = (values: UpdateUsernameType & { current: string }) =>
+    this.authenticate('change', { ...values, password: values.current });
+  updatePassword = (values: UpdatePasswordType & { current: string }) =>
+    this.authenticate('change', { ...values, username: this.user.username });
+  logOut = () =>
+    attempt(async () => {
+      await api('auth/logout', {});
+      client.clear();
+      location.assign('/login');
+    });
+  importBookmarks = (file: File) =>
+    attempt(async () => {
+      let report = '';
+      await importData(file, await api<Tag[]>('tags'), (text) => (report = text));
+      toast.success(report);
       this.setIsSettingsModalOpen(false);
-      this.fetchItems();
-      this.fetchTags();
-      return true;
+      return this.reload();
     });
-  };
-
-  fetchUrlMetadata = async (url: string) => {
-    return this.runRequest(
-      '/api/url/fetch-metadata',
-      'POST',
-      { url: encodeURI(decodeURI(url)) },
-      'Error fetching metadata from URL'
-    );
-  };
-
-  getAppInfo = async () => {
-    const response = await this.runRequest(API_ENDPOINTS.appInfo, 'GET', {}, 'Error fetching app info', true, true);
-
-    if (response === null || !response.data) {
-      return;
-    }
-
-    this.appInfo = response.data;
-    return response.data;
-  };
-
+  exportBookmarks = (format: string) => attempt(async () => exportData(await api<Tag[]>('tags'), format));
+  fetchUrlMetadata = (url: string) =>
+    attempt(async () => ({ data: await api<Pick<Item, 'title' | 'description' | 'image'>>('metadata', { url }) }));
   setKeepBulkActionsToolbar = (val: boolean) => {
     this.keepBulkActionsToolbar = val;
   };

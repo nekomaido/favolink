@@ -345,7 +345,16 @@ const Table: React.FC = observer(() => {
     setColumnVisibility(savedColumnVisibility);
   }, [layout]);
 
-  const table = useReactTable({
+
+ const deep=store.prefStore.includeNestedTagItems
+ useEffect(()=>{store.fetchCounts()},[deep,store])
+ useEffect(()=>{
+ const sort=sortByParam==='created_at'?(isSortOrderDescParam?'newest':'oldest'):sortByParam==='updated_at'?(isSortOrderDescParam?'updated':'updatedAsc'):sortByParam+(isSortOrderDescParam?'Desc':'')
+ const query=new URLSearchParams({sort,q:searchKeywordParam,limit:String(pageSizeParam),offset:String(pageIndexParam*pageSizeParam),filter:String(tagFilterParam==='none'?-1:tagFilterParam||0),deep:String(Number(deep))})
+ store.fetchItems(query.toString())
+ },[sortByParam,isSortOrderDescParam,searchKeywordParam,pageSizeParam,pageIndexParam,tagFilterParam,deep,store])
+ const table = useReactTable({
+ manualFiltering:true, manualPagination:true,manualSorting:true,rowCount:store.total,
     data: store.items,
     columns,
     getCoreRowModel: getCoreRowModel(),
@@ -382,11 +391,11 @@ const Table: React.FC = observer(() => {
   }, [globalFilter, sorting, pagination, store.tagFilter, table, store]);
 
   useEffect(() => {
-    if (table.getState().pagination.pageIndex >= table.getPageCount()) {
+    if (store.loaded && table.getState().pagination.pageIndex > 0 && table.getState().pagination.pageIndex >= table.getPageCount()) {
       table.lastPage();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table.getPageCount()]);
+  }, [table.getPageCount(),store.loaded]);
 
   const updateSorting = (columnId: string, isDesc: boolean, skipURLUpdate: boolean = false) => {
     setSorting([
@@ -500,7 +509,7 @@ export const ItemList = () => {
   const [isLoading, setIsLoading] = useState(true);
   useEffect(() => {
     const loadData = async () => {
-      await Promise.all([store.fetchItems(), store.fetchTags()]);
+      await store.fetchTags();
       setIsLoading(false);
     };
 

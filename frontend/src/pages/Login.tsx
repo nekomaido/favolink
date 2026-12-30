@@ -28,10 +28,16 @@ export const Login = observer(() => {
     }
 
     const redirectUrl = location.state?.from?.pathname
-      ? location.state.from.pathname + location.state?.from?.search
+      ? location.state.from.pathname + (location.state.from.search || '') + (location.state.from.hash || '')
       : '/';
     navigate(redirectUrl, { replace: true });
-  }, [store.isAuthRequired, location.state?.from?.pathname, location.state?.from?.search, navigate]);
+  }, [
+    store.isAuthRequired,
+    location.state?.from?.pathname,
+    location.state?.from?.search,
+    location.state?.from?.hash,
+    navigate,
+  ]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),

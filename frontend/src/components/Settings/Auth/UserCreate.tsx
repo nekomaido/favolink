@@ -13,12 +13,12 @@ import { Spinner } from '@/components/ui/spinner.tsx';
 
 const formSchema = z
   .object({
-    username: z
+    key:z.string().optional(),username: z
       .string()
       .min(2, { message: 'Username must be at least 2 characters.' })
       .max(30, { message: 'Username must be at most 30 characters.' }),
-    password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-    confirm_password: z.string().min(6, { message: 'Password confirmation must be at least 6 characters.' }),
+    password: z.string().min(12, { message: 'Password must be at least 12 characters.' }),
+    confirm_password: z.string().min(12, { message: 'Password confirmation must be at least 12 characters.' }),
   })
   .refine(
     (data: { password: string; confirm_password: string }) => {
@@ -55,11 +55,10 @@ export const UserCreate = ({ onSuccess }: { onSuccess?: () => void }) => {
           <CardHeader>
             <CardTitle className="text-lg">Create User Account</CardTitle>
             <CardDescription>
-              Create a user account to enable authentication for your Faved instance. Without a user account,
-              authentication will be disabled and anyone with access to the instance can use it.
+              Choose a username and a password of at least 12 characters.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-4">{!['localhost','127.0.0.1'].includes(location.hostname)&&<Input type="password" placeholder="Setup key" {...form.register('key')}/>}
             <div className="flex flex-col gap-3">
               <FormField
                 control={form.control}

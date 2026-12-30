@@ -1,21 +1,23 @@
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { ChevronRightIcon, ChevronsDownUp, ChevronsUpDown, Image as ImageIcon } from 'lucide-react';
-import React, { startTransition, useContext, useEffect, useMemo } from 'react';
-import { StoreContext } from '@/store/storeContext.ts';
+import React, { startTransition, useEffect, useMemo } from 'react';
+import { api } from '../../../../src/api';
+import type { Item as BookmarkRecord } from '../../../../shared';
 import { cn, safeDecodeURI } from '@/lib/utils.ts';
 import { UrlSchema } from '@/lib/types.ts';
 import { PreviewImage } from '@/components/Table/Fields/PreviewImage.tsx';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button.tsx';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { observer } from 'mobx-react-lite';
 import { Card, CardContent } from '@/components/ui/card.tsx';
 import { useUrlState } from '@/hooks/useUrlState.ts';
 
 const normalizeUrl = (u: string) => {
   try {
-    return new URL(u).hostname.replace(/^www\./, '') + new URL(u).pathname.replace(/\/$/, '');
+    const { host, pathname, search, hash } = new URL(u);
+    return host.replace(/^www\./, '') + pathname.replace(/\/$/, '') + search + hash;
   } catch {
     return u;
   }
@@ -30,16 +32,10 @@ const extractDomain = (u: string) => {
 };
 
 export const DuplicatesList = observer(({ url }: { url: string }) => {
-  const store = useContext(StoreContext);
   const navigate = useNavigate();
-  const { searchParams, setUrlState } = useUrlState();
+  const { searchParams } = useUrlState();
+  const { hash } = useLocation();
   const isExpandedParam = useMemo(() => Boolean(searchParams.get('expand-duplicates')), [searchParams]);
-
-  useEffect(() => {
-    if (store.items.length === 0) {
-      store.fetchItems();
-    }
-  }, [store]);
 
   let validUrl = null;
   try {
@@ -48,13 +44,33 @@ export const DuplicatesList = observer(({ url }: { url: string }) => {
     /* empty */
   }
 
+  const [related, setRelated] = React.useState<BookmarkRecord[]>([]);
+  useEffect(() => {
+    let active = true;
+    setRelated([]);
+    if (!validUrl) return;
+    const t = setTimeout(
+      () =>
+        api<BookmarkRecord[]>('related', { url: validUrl })
+          .then((rows) => {
+            if (active) setRelated(rows);
+          })
+          .catch(() => {}),
+      300
+    );
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [validUrl]);
   const items = useMemo(() => {
-    return store.items.map((item) => ({
+    return related.map((item) => ({
       ...item,
+      updated_at: item.updated,
       normalizedUrl: normalizeUrl(item.url),
       domain: extractDomain(item.url),
     }));
-  }, [store.items]);
+  }, [related]);
 
   const exactMatches = useMemo(() => {
     if (!validUrl) {
@@ -84,12 +100,10 @@ export const DuplicatesList = observer(({ url }: { url: string }) => {
 
   const onOpenChange = (isOpen: boolean) => {
     startTransition(() => {
-      setUrlState(
-        {
-          'expand-duplicates': isOpen ? '1' : null,
-        },
-        { replace: true }
-      );
+      const next = new URLSearchParams(searchParams);
+      if (isOpen) next.set('expand-duplicates', '1');
+      else next.delete('expand-duplicates');
+      navigate({ search: next.toString(), hash }, { replace: true });
     });
   };
 

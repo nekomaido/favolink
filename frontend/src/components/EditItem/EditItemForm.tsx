@@ -291,7 +291,7 @@ const EditItemForm = observer(
                           <div className="flex flex-row gap-2">
                             <Input
                               type="text"
-                              value={field.value ?? undefined}
+                              aria-label="URL" value={field.value ?? undefined}
                               onChange={(value) => {
                                 field.onChange(value ?? null);
                               }}
@@ -384,7 +384,7 @@ const EditItemForm = observer(
               <Button
                 type="submit"
                 variant="default"
-                onClick={form.handleSubmit(handleSaveClose)}
+
                 className="order-1 sm:order-none"
                 disabled={form.formState.isSubmitting}
               >

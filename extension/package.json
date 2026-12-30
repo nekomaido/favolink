@@ -1,0 +1,11 @@
+{
+  "name": "favolink-clipper",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p . && node assets.mjs",
+    "dev": "node assets.mjs --watch",
+    "test": "npm --prefix .. run extension:test"
+  }
+}

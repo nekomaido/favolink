@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Favolink Clipper · Settings</title>
+    <link rel="icon" href="icon-32.png" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img alt="" width="32" height="32" src="icon-32.png" />Favolink Clipper
+      </header>
+      <h1>Connect your library</h1>
+      <p>
+        Use the same address and Chrome profile you use to sign in to Favolink.
+      </p>
+      <form>
+        <label for="origin">Favolink address</label>
+        <input
+          id="origin"
+          type="url"
+          placeholder="https://favolink.example.com"
+          required
+          autocomplete="off"
+        />
+        <label class="row"
+          ><input type="checkbox" id="quick" /> Save in one click</label
+        >
+        <p>
+          Normally the toolbar opens the bookmark editor. One-click mode saves
+          immediately and requests access to your Favolink host. Press
+          <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> to review tags and
+          notes first.
+        </p>
+        <footer>
+          <button>Save settings</button
+          ><a id="open" target="_blank" rel="noreferrer">Open Favolink ↗</a>
+        </footer>
+        <output aria-live="polite"></output>
+      </form>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>
