@@ -33,6 +33,13 @@ import {
 
 import { preferencesStore } from './preferencesStore.ts';
 
+function untitled(items: { title: string }[]) {
+  const names = new Set(items.map((item) => item.title.toLowerCase()));
+  let title = 'Untitled';
+  for (let n = 2; names.has(title.toLowerCase()); n++) title = 'Untitled ' + n;
+  return title;
+}
+
 class MainStore {
   prefStore: typeof preferencesStore;
   items: ItemType[] = [];
@@ -154,11 +161,11 @@ class MainStore {
     await Promise.all([this.fetchItems(), this.fetchCounts(), this.fetchTags(), this.fetchFolders()]);
     return true;
   };
-  createTags = (titles: string[]) =>
+  createTag = () =>
     attempt(async () => {
-      await resolveTagIds(titles.map((title) => 'create:' + title));
-      await this.fetchTags();
-      return true;
+      const saved = await api<Tag>('tags', { title: untitled(this.tagsArray) });
+      this.tags[saved.id] = saved;
+      return saved;
     });
   onDeleteTag = (id: number) =>
     attempt(async () => {
@@ -167,9 +174,12 @@ class MainStore {
     });
   renameTag = (id: number, title: string) =>
     attempt(async () => {
-      await api('tags/' + id, { title }, 'PATCH');
-      return this.reload();
+      const saved = await api<Tag>('tags/' + id, { title }, 'PATCH');
+      this.tags[id] = saved;
+      return true;
     });
+  createFolder = (parent: number | null) =>
+    this.saveFolder({ title: untitled(this.folderChildren.get(parent) ?? []), parent });
   saveFolder = (data: Omit<Folder, 'id'>, id?: number) =>
     attempt(async () => {
       const saved = await api<Folder>(id ? 'folders/' + id : 'folders', data, id ? 'PATCH' : 'POST');

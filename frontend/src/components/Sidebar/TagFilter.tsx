@@ -1,87 +1,24 @@
 import { useState, useContext } from 'react';
 import { observer } from 'mobx-react-lite';
-import { Settings2, X, Check, Pencil, Trash2, Tag, Plus } from 'lucide-react';
+import { X, Check, Trash2, Tag, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { Input } from '@/components/ui/input';
-import { TagsInput, TagsInputInput } from '@/components/ui/tags-input';
+import { EditableName } from '../EditableName';
 import { StoreContext } from '@/store/storeContext';
 import { useItemListState } from '@/hooks/useItemListState';
-
-const addTagPill = 'inline-flex h-6.5 w-20 shrink-0 items-center gap-1 rounded-full border border-dotted text-xs';
-
-function AddTag({ onCreate }: { onCreate: (titles: string[]) => Promise<boolean | null> }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [busy, setBusy] = useState(false);
-  const save = async (values: string[]) => {
-    const titles = values.map((value) => value.trim().replace(/^#/, '').trim()).filter(Boolean);
-    if (busy || !titles.length) return;
-    setBusy(true);
-    if (await onCreate(titles)) setDraft('');
-    setBusy(false);
-  };
-  if (!editing) {
-    return (
-      <button
-        className={`${addTagPill} text-muted-foreground hover:text-foreground hover:bg-sidebar-accent border-muted-foreground/60 justify-center`}
-        onClick={() => setEditing(true)}
-      >
-        <Plus className="size-3" /> Add tag
-      </button>
-    );
-  }
-  return (
-    <TagsInput
-      className={`${addTagPill} border-ring flex-row pl-2`}
-      value={[]}
-      onValueChange={save}
-      addOnPaste
-      max={50}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setEditing(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
-          event.stopPropagation();
-          setDraft('');
-          setEditing(false);
-        }
-      }}
-    >
-      <TagsInputInput
-        autoFocus
-        aria-label="New tag"
-        placeholder="# Tag name"
-        className="h-6 min-w-0"
-        value={draft}
-        readOnly={busy}
-        maxLength={100}
-        onChange={(event) => setDraft(event.target.value)}
-      />
-      {draft.trim() && (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="rounded-full"
-          aria-label="Create tag"
-          disabled={busy}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => save([draft])}
-        >
-          <Check />
-        </Button>
-      )}
-    </TagsInput>
-  );
-}
 
 export const TagFilter = observer(() => {
   const store = useContext(StoreContext);
   const { tags, untagged, setTags, toggleTag } = useItemListState();
   const [manage, setManage] = useState(false);
   const [edit, setEdit] = useState<number | null>(null);
-  const [name, setName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const create = async () => {
+    setCreating(true);
+    const saved = await store.createTag();
+    setCreating(false);
+    if (saved) setEdit(saved.id);
+  };
   const active = tags.length > 0 || untagged;
   const itemClass =
     'inline-flex max-w-full items-center gap-1.5 rounded-full border bg-sidebar px-2.5 py-1 text-xs hover:bg-sidebar-accent aria-pressed:bg-sidebar-primary aria-pressed:text-sidebar-primary-foreground disabled:opacity-50';
@@ -94,9 +31,22 @@ export const TagFilter = observer(() => {
             Clear
           </Button>
         )}
+        {!manage && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            disabled={creating}
+            aria-label="Add tag"
+            title="Add tag"
+            onClick={create}
+          >
+            <Plus />
+          </Button>
+        )}
         <Button
-          aria-label={manage ? 'Done' : 'Manage tags'}
-          title={manage ? 'Done' : 'Manage tags'}
+          aria-label={manage ? 'Done' : 'Delete tags'}
+          title={manage ? 'Done' : 'Delete tags'}
           variant="ghost"
           size="icon"
           className="size-7"
@@ -105,7 +55,7 @@ export const TagFilter = observer(() => {
             setManage(!manage);
           }}
         >
-          {manage ? <Check /> : <Settings2 />}
+          {manage ? <Check /> : <Trash2 />}
         </Button>
       </div>
       <div className="flex min-h-0 flex-wrap items-center gap-1.5 overflow-y-auto overscroll-contain px-1.5 py-1 text-sm">
@@ -119,68 +69,46 @@ export const TagFilter = observer(() => {
           manage ? (
             <div
               key={t.id}
-              className={
-                edit === t.id
-                  ? 'w-full'
-                  : 'inline-flex max-w-full items-center gap-0.5 rounded-full border pl-2.5 pr-1 text-xs'
-              }
+              className="inline-flex max-w-full items-center gap-0.5 rounded-full border pl-2.5 pr-1 text-xs"
             >
-              {edit === t.id ? (
-                <form
-                  className="flex gap-1"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (await store.renameTag(t.id, name)) setEdit(null);
-                  }}
-                >
-                  <Input autoFocus required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-                  <Button size="sm">Save</Button>
-                </form>
-              ) : (
-                <>
-                  <span className="min-w-0 truncate">#{t.title}</span>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={'Rename ' + t.title}
-                    onClick={() => {
-                      setEdit(t.id);
-                      setName(t.title);
-                    }}
-                  >
-                    <Pencil />
-                  </Button>
-                  <ConfirmDialog
-                    title={`Delete #${t.title}?`}
-                    description="This removes the tag from all bookmarks. Your bookmarks will stay in your library."
-                    action="Delete tag"
-                    onConfirm={async () => {
-                      if ((await store.onDeleteTag(t.id)) && tags.includes(t.id)) toggleTag(t.id);
-                    }}
-                  >
-                    <Button variant="ghost" size="icon-xs" aria-label={'Delete ' + t.title}>
-                      <Trash2 />
-                    </Button>
-                  </ConfirmDialog>
-                </>
-              )}
+              <span className="min-w-0 truncate">#{t.title}</span>
+              <ConfirmDialog
+                title={`Delete #${t.title}?`}
+                description="This removes the tag from all bookmarks. Your bookmarks will stay in your library."
+                action="Delete tag"
+                onConfirm={async () => {
+                  if ((await store.onDeleteTag(t.id)) && tags.includes(t.id)) toggleTag(t.id);
+                }}
+              >
+                <Button variant="ghost" size="icon-xs" aria-label={'Delete ' + t.title}>
+                  <Trash2 />
+                </Button>
+              </ConfirmDialog>
             </div>
           ) : (
-            <button
+            <EditableName
               key={t.id}
-              aria-label={'#' + t.title}
-              aria-pressed={tags.includes(t.id)}
-              disabled={tags.length >= 50 && !tags.includes(t.id)}
-              className={itemClass}
-              onClick={() => toggleTag(t.id)}
+              name={t.title}
+              kind="Tag"
+              editing={edit === t.id}
+              onActivate={() => toggleTag(t.id)}
+              onEdit={() => setEdit(t.id)}
+              onClose={() => setEdit(null)}
+              onSave={(title) => store.renameTag(t.id, title)}
             >
-              {tags.includes(t.id) && <Check className="size-3 shrink-0" />}
-              <span className="truncate">#{t.title}</span>
-              <span className="tabular-nums opacity-65">{store.counts.byTag[t.id] ?? 0}</span>
-            </button>
+              <button
+                aria-label={'#' + t.title}
+                aria-pressed={tags.includes(t.id)}
+                disabled={tags.length >= 50 && !tags.includes(t.id)}
+                className={itemClass}
+              >
+                {tags.includes(t.id) && <Check className="size-3 shrink-0" />}
+                <span className="truncate">#{t.title}</span>
+                <span className="tabular-nums opacity-65">{store.counts.byTag[t.id] ?? 0}</span>
+              </button>
+            </EditableName>
           )
         )}
-        <AddTag onCreate={store.createTags} />
       </div>
     </section>
   );

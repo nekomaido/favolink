@@ -42,7 +42,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx';
 import { Button } from '@/components/ui/button.tsx';
-import { PlusIcon, LayoutGrid, Folder, SquareDashedMousePointer } from 'lucide-react';
+import { CheckCheck, ListX, PlusIcon, LayoutGrid, Folder, SquareDashedMousePointer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dashboard } from '@/layouts/Dashboard.tsx';
 import { BulkActionControls } from '@/components/Table/Controls/BulkActionControls.tsx';
@@ -491,6 +491,18 @@ const Table: React.FC = observer(() => {
           >
             <SquareDashedMousePointer />
           </Button>
+          {selecting && (
+            <Button
+              variant="outline"
+              className="w-9 px-0 @4xl/main:w-24"
+              aria-label={allSelected ? 'Clear all' : 'Select all'}
+              title={allSelected ? 'Clear selection on this page' : 'Select all bookmarks on this page'}
+              onClick={() => table.toggleAllPageRowsSelected(!allSelected)}
+            >
+              {allSelected ? <ListX className="@4xl/main:hidden" /> : <CheckCheck className="@4xl/main:hidden" />}
+              <span className="hidden @4xl/main:inline">{allSelected ? 'Clear all' : 'Select all'}</span>
+            </Button>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button aria-label="Layout" title="Layout" size="icon" variant="outline">
@@ -507,35 +519,24 @@ const Table: React.FC = observer(() => {
               <FieldToggler columns={visibilityToggleColumns} onChange={updateColumnVisibility} />
             </DropdownMenuContent>
           </DropdownMenu>
-          {selecting && (
-            <Button
-              variant="outline"
-              title="Select or clear this page"
-              onClick={() => table.toggleAllPageRowsSelected(!allSelected)}
-            >
-              {allSelected ? 'Clear all' : 'Select all'}
-            </Button>
-          )}
+          <Sorter
+            selectedSortColumn={sorting[0]?.id}
+            isDesc={sorting[0]?.desc}
+            onChange={updateSorting}
+            columns={sortableColumns}
+          />
           {!selecting && (
-            <>
-              <Sorter
-                selectedSortColumn={sorting[0]?.id}
-                isDesc={sorting[0]?.desc}
-                onChange={updateSorting}
-                columns={sortableColumns}
-              />
-              <Button
-                aria-label="Add"
-                title="Add bookmark"
-                size="icon"
-                variant="default"
-                onClick={() => {
-                  store.openItemCreateModal();
-                }}
-              >
-                <PlusIcon />
-              </Button>
-            </>
+            <Button
+              aria-label="Add"
+              title="Add bookmark"
+              size="icon"
+              variant="default"
+              onClick={() => {
+                store.openItemCreateModal();
+              }}
+            >
+              <PlusIcon />
+            </Button>
           )}
         </div>
       </header>

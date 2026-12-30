@@ -2,7 +2,7 @@ import { useContext, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { Folder as FolderIcon, FolderPlus, FolderRoot, Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { NameInput } from './EditableName';
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { StoreContext } from '@/store/storeContext';
@@ -58,14 +58,13 @@ export const FolderSelect = observer(
   }
 );
 
-export type FolderAction = { mode: 'new' | 'edit' | 'delete'; folder?: Folder; parent?: number | null };
+export type FolderAction = { mode: 'move' | 'delete'; folder: Folder };
 
 export const FolderDialog = observer(
   ({ action, onClose }: { action: FolderAction; onClose: (saved?: Folder) => void }) => {
     const store = useContext(StoreContext);
     const { mode, folder } = action;
-    const [title, setTitle] = useState(folder?.title ?? '');
-    const [parent, setParent] = useState(folder?.parent ?? action.parent ?? null);
+    const [parent, setParent] = useState(folder.parent);
     const [busy, setBusy] = useState(false);
     const deleting = mode === 'delete';
     const submit = async (e: React.FormEvent) => {
@@ -76,7 +75,7 @@ export const FolderDialog = observer(
       if (deleting) {
         if (await store.deleteFolder(folder.id)) onClose();
       } else {
-        const saved = await store.saveFolder({ title, parent }, folder?.id);
+        const saved = await store.saveFolder({ title: folder.title, parent }, folder.id);
         if (saved) onClose(saved);
       }
       setBusy(false);
@@ -89,44 +88,27 @@ export const FolderDialog = observer(
         }}
       >
         <DialogContent className="sm:max-w-sm" onKeyDown={(e) => e.stopPropagation()}>
-          <DialogTitle>{deleting ? 'Delete folder' : folder ? 'Edit folder' : 'New folder'}</DialogTitle>
+          <DialogTitle>{deleting ? 'Delete folder' : 'Move folder'}</DialogTitle>
           <DialogDescription className={deleting ? 'break-words' : 'sr-only'}>
             {deleting
               ? 'Delete “' +
                 folder.title +
                 '” and all its subfolders? Their bookmarks will move to Unorganized and keep their tags.'
-              : 'Choose a name and parent for this folder.'}
+              : 'Choose a parent for this folder.'}
           </DialogDescription>
           <form onSubmit={submit} className="grid min-w-0 gap-4">
             {!deleting && (
-              <>
-                <label className="grid gap-2 text-sm font-medium">
-                  Folder name
-                  <Input
-                    required
-                    autoFocus
-                    maxLength={100}
-                    placeholder="Folder name"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                  />
-                </label>
-                <div className="grid min-w-0 gap-2 text-sm">
-                  <span className="font-medium">Parent folder</span>
-                  <FolderSelect parentPicker value={parent} onChange={setParent} exclude={folder?.id} />
-                </div>
-              </>
+              <div className="grid min-w-0 gap-2 text-sm">
+                <span className="font-medium">Parent folder</span>
+                <FolderSelect parentPicker value={parent} onChange={setParent} exclude={folder.id} />
+              </div>
             )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onClose()}>
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={busy || (!deleting && !title.trim())}
-                variant={deleting ? 'destructive' : 'default'}
-              >
-                {deleting ? 'Delete folder' : folder ? 'Save folder' : 'Create folder'}
+              <Button type="submit" disabled={busy} variant={deleting ? 'destructive' : 'default'}>
+                {deleting ? 'Delete folder' : 'Move folder'}
               </Button>
             </DialogFooter>
           </form>
@@ -136,8 +118,25 @@ export const FolderDialog = observer(
   }
 );
 
-export function FolderPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+export const FolderPicker = observer(function FolderPicker({
+  value,
+  onChange,
+}: {
+  value: number | null;
+  onChange: (v: number | null) => void;
+}) {
+  const store = useContext(StoreContext);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Folder | null>(null);
+  if (editing)
+    return (
+      <NameInput
+        name={editing.title}
+        kind="Folder"
+        onClose={() => setEditing(null)}
+        onSave={(title) => store.saveFolder({ title, parent: editing.parent }, editing.id)}
+      />
+    );
   return (
     <div className="flex min-w-0 items-center gap-2">
       <FolderSelect value={value} onChange={onChange} />
@@ -147,19 +146,19 @@ export function FolderPicker({ value, onChange }: { value: number | null; onChan
         size="icon"
         title="New folder"
         aria-label="New folder"
-        onClick={() => setCreating(true)}
+        disabled={creating}
+        onClick={async () => {
+          setCreating(true);
+          const created = await store.createFolder(value);
+          setCreating(false);
+          if (created) {
+            onChange(created.id);
+            setEditing(created);
+          }
+        }}
       >
         <FolderPlus />
       </Button>
-      {creating && (
-        <FolderDialog
-          action={{ mode: 'new', parent: value }}
-          onClose={(f) => {
-            setCreating(false);
-            if (f) onChange(f.id);
-          }}
-        />
-      )}
     </div>
   );
-}
+});

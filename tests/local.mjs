@@ -279,6 +279,21 @@ try {
       await page.locator(".item-list--" + layout).waitFor();
       assert.equal(await checkboxes.count(), 0);
       await selectMode.click();
+      assert.deepEqual(
+        await page
+          .locator("header button[aria-label]")
+          .evaluateAll((buttons) =>
+            buttons
+              .slice(-4)
+              .map((button) => button.getAttribute("aria-label")),
+          ),
+        ["Select bookmarks", "Select all", "Layout", "Sort"],
+      );
+      assert.ok(
+        await page
+          .getByRole("button", { name: "Sort", exact: true })
+          .isVisible(),
+      );
       assert.equal(await checkboxes.count(), await bookmarks.count());
       const firstCheck = checkboxes.first();
       assert.equal(await firstCheck.isChecked(), false);
@@ -559,12 +574,13 @@ try {
     await folderPath.getByLabel("Clear folder").click();
     await page.getByText("HTML test", { exact: true }).waitFor();
     await library.getByRole("button", { name: "New folder" }).click();
-    await page.getByLabel("Folder name").fill("Studio");
-    assert.equal(await folderField("Parent folder").innerText(), "Root");
-    await chooseFolder("Root", "Parent folder", "parent-picker");
-    await page
-      .getByRole("button", { name: "Create folder", exact: true })
-      .click();
+    const folderName = library.getByLabel("Folder name", { exact: true });
+    await folderName.waitFor();
+    assert.equal(await folderName.inputValue(), "Untitled");
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    await folderName.fill("Studio");
+    await folderName.press("Enter");
+    await library.getByTitle("Studio", { exact: true }).waitFor();
     await page.getByText("No items.").waitFor();
     await all.click();
     await findBookmark.waitFor();
@@ -741,11 +757,16 @@ try {
       "Multi-select preview, cancellation and two-bookmark move passed",
     );
     await actions.getByLabel("Clear selection").click();
-    await page.getByLabel("Options for Studio").click();
-    await page.getByRole("menuitem", { name: "Rename or move" }).click();
-    await page.getByLabel("Folder name").fill("Studio archive");
+    await studio.dblclick();
+    await folderName.fill("Cancel edit");
+    await folderName.press("Escape");
+    await studio.press("F2");
+    await folderName.fill("Studio archive");
+    await folderName.press("Enter");
+    await page.getByLabel("Options for Studio archive").click();
+    await page.getByRole("menuitem", { name: "Move folder" }).click();
     await chooseFolder("Design", "Parent folder");
-    await page.getByRole("button", { name: "Save folder" }).click();
+    await page.getByRole("button", { name: "Move folder" }).click();
     const archive = library.getByTitle("Studio archive");
     await archive.waitFor();
     const moveFolder = async (from, to, parentId) => {
@@ -825,7 +846,7 @@ try {
     await dialog.getByLabel("Title", { exact: true }).fill("Keep my draft");
     await dialog.getByRole("button", { name: "New folder" }).click();
     await page.getByLabel("Folder name").fill("Reading");
-    await page.getByRole("button", { name: "Create folder" }).click();
+    await page.getByLabel("Folder name").press("Enter");
     await folderField().filter({ hasText: "Reading" }).waitFor();
     assert.equal(
       await dialog.getByLabel("Title", { exact: true }).inputValue(),
@@ -839,30 +860,34 @@ try {
       name: "Add tag",
       exact: true,
     });
-    const pillBounds = await addTag.boundingBox();
     await addTag.click();
-    const newTag = filterPanel.getByLabel("New tag", { exact: true });
-    const tagPill = filterPanel.locator('[data-slot="tags-input"]');
-    assert.deepEqual(await tagPill.boundingBox(), pillBounds);
+    const newTag = filterPanel.getByLabel("Tag name", { exact: true });
+    await newTag.waitFor();
+    assert.equal(await newTag.inputValue(), "Untitled");
     await newTag.fill("Sketches");
-    assert.deepEqual(await tagPill.boundingBox(), pillBounds);
     await newTag.press("Enter");
-    await filterPanel.getByRole("button", { name: "#Sketches" }).waitFor();
+    const sketches = filterPanel.getByRole("button", { name: "#Sketches" });
+    await sketches.dblclick();
     await newTag.fill("Textures");
-    await filterPanel.getByLabel("Create tag", { exact: true }).click();
-    await filterPanel.getByRole("button", { name: "#Textures" }).waitFor();
+    await newTag.blur();
+    const textures = filterPanel.getByRole("button", { name: "#Textures" });
+    await textures.waitFor();
+    assert.equal(await textures.getAttribute("aria-pressed"), "false");
+    await textures.press("F2");
+    await newTag.fill("Discard");
     await newTag.press("Escape");
-    await filterPanel
-      .getByRole("button", { name: "Add tag", exact: true })
-      .waitFor();
-    assert.ok((await api("tags")).some((t) => t.title === "Sketches"));
-    console.log("Inline sidebar tag creation passed");
+    await textures.waitFor();
+    assert.ok((await api("tags")).some((t) => t.title === "Textures"));
+    console.log("Inline sidebar tag creation, rename and cancellation passed");
     const tagButton = filterPanel.getByRole("button", {
       name: "#live2d",
       exact: true,
     });
     await tagButton.click();
-    await filterPanel.getByLabel("Manage tags").click();
+    await filterPanel
+      .getByRole("button", { name: "#live2d", pressed: true })
+      .waitFor();
+    await filterPanel.getByLabel("Delete tags").click();
     const removeTag = filterPanel.getByLabel("Delete live2d");
     const confirmTag = page.getByRole("alertdialog", {
       name: "Delete #live2d?",
@@ -952,7 +977,7 @@ try {
     await all.waitFor();
     await filterPanel.waitFor();
     if (process.env.CAPTURE_UI) {
-      await filterPanel.getByLabel("Manage tags").hover();
+      await filterPanel.getByLabel("Delete tags").hover();
       await page.screenshot({ path: ".wrangler/drag-sidebar.png" });
     }
     await library.getByTitle("Links", { exact: true }).first().click();

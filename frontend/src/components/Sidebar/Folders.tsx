@@ -11,6 +11,7 @@ import {
   ChevronRight,
   FolderPlus,
   Pencil,
+  FolderInput,
   Trash2,
 } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
@@ -27,6 +28,7 @@ import {
 import { useItemListState } from '@/hooks/useItemListState';
 import { StoreContext } from '@/store/storeContext';
 import { FolderDialog, type FolderAction } from '../FolderPicker';
+import { EditableName } from '../EditableName';
 import { useDndMonitor } from '@dnd-kit/core';
 import { FolderRow, useDestination, type DragSource } from '../LibraryDrag';
 
@@ -37,6 +39,18 @@ export const Folders = observer(() => {
   const { isMobile, toggleSidebar } = useSidebar();
   const [action, setAction] = useState<FolderAction | null>(null);
   const [collapsed, setCollapsed] = useState<number[]>([]);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const create = async (parent: number | null) => {
+    if (creating) return;
+    setCreating(true);
+    const saved = await store.createFolder(parent);
+    setCreating(false);
+    if (!saved) return;
+    if (parent) expand(parent);
+    selectFolder(saved.id);
+    setEditing(saved.id);
+  };
   const rows = store.folders;
   const byId = new Map(rows.map((f) => [f.id, f]));
   const parent = byId.get(folder)?.parent;
@@ -115,30 +129,34 @@ export const Folders = observer(() => {
           >
             {kids ? (
               <CollapsibleTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="-mx-1"
-                  aria-label={'Toggle ' + f.title}
-                >
+                <Button variant="ghost" size="icon-xs" className="-mx-1" aria-label={'Toggle ' + f.title}>
                   <ChevronRight className={expanded ? 'rotate-90 transition-transform' : 'transition-transform'} />
                 </Button>
               </CollapsibleTrigger>
             ) : (
               <span className="w-4 shrink-0" />
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-full min-w-0 flex-1 cursor-grab! justify-start px-0! font-normal"
-              data-folder-name
-              title={f.title}
-              onClick={() => open(f.id)}
+            <EditableName
+              kind="Folder"
+              name={f.title}
+              editing={editing === f.id}
+              onEdit={() => setEditing(f.id)}
+              onActivate={() => open(f.id)}
+              onClose={() => setEditing(null)}
+              onSave={(title) => store.saveFolder({ title, parent: f.parent }, f.id)}
             >
-              <Icon className="text-muted-foreground size-4 shrink-0" />
-              <span className="truncate">{f.title}</span>
-              {count(store.counts.byFolder[f.id] ?? 0)}
-            </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-full min-w-0 flex-1 cursor-grab! justify-start px-0! font-normal"
+                data-folder-name
+                title={f.title}
+              >
+                <Icon className="text-muted-foreground size-4 shrink-0" />
+                <span className="truncate">{f.title}</span>
+                {count(store.counts.byFolder[f.id] ?? 0)}
+              </Button>
+            </EditableName>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -148,14 +166,23 @@ export const Folders = observer(() => {
                   <MoreHorizontal className="size-4" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem onSelect={() => setAction({ mode: 'new', parent: f.id })}>
+              <DropdownMenuContent
+                align="start"
+                onCloseAutoFocus={(event) => {
+                  if (document.activeElement?.matches('[data-slot=editable-input]')) event.preventDefault();
+                }}
+              >
+                <DropdownMenuItem disabled={creating} onSelect={() => create(f.id)}>
                   <FolderPlus />
                   New subfolder
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setAction({ mode: 'edit', folder: f })}>
+                <DropdownMenuItem onSelect={() => setEditing(f.id)}>
                   <Pencil />
-                  Rename or move
+                  Rename
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setAction({ mode: 'move', folder: f })}>
+                  <FolderInput />
+                  Move folder
                 </DropdownMenuItem>
                 {f.parent && (
                   <DropdownMenuItem onSelect={() => store.saveFolder({ ...f, parent: null }, f.id)}>
@@ -208,7 +235,8 @@ export const Folders = observer(() => {
           size="icon"
           className="size-7"
           aria-label="New folder"
-          onClick={() => setAction({ mode: 'new' })}
+          disabled={creating}
+          onClick={() => create(null)}
         >
           <Plus />
         </Button>
@@ -235,15 +263,6 @@ export const Folders = observer(() => {
         </DropdownMenu>
       </div>
       {tree(null)}
-      {!rows.length && (
-        <button
-          className="text-muted-foreground hover:text-foreground flex w-full items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm"
-          onClick={() => setAction({ mode: 'new' })}
-        >
-          <FolderPlus className="size-4" />
-          Create a folder
-        </button>
-      )}
       <div
         {...root}
         data-drop-root
@@ -264,7 +283,6 @@ export const Folders = observer(() => {
           onClose={(f) => {
             if (f) {
               setCollapsed((prev) => prev.filter((id) => id !== f.parent));
-              if (action.mode === 'new') selectFolder(f.id);
             }
             if (action.mode === 'delete' && folder > 0 && !store.folderPaths.has(folder)) selectFolder(0);
             setAction(null);
