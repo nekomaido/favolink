@@ -121,9 +121,6 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     return;
   void capture(sender.tab, message.review === true);
 });
-chrome.commands.onCommand.addListener((command, tab) => {
-  if (command === "review" && tab) void capture(tab, true);
-});
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") void chrome.runtime.openOptionsPage();
 });

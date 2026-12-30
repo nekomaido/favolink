@@ -32,8 +32,9 @@ a {
   gap: 0.5rem;
 }
 
-header,
 h1 {
+  margin: 0;
+  font-size: inherit;
   font-weight: 600;
   letter-spacing: -0.025em;
 }
@@ -45,9 +46,8 @@ header {
   font-size: 1.25rem;
 }
 
-h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.125rem;
+p:empty {
+  display: none;
 }
 
 p {
@@ -132,10 +132,6 @@ select,
   border: solid var(--primary-foreground);
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-1px) rotate(45deg);
-}
-
-#quick-hint {
-  padding-left: 1.5rem;
 }
 
 .select {

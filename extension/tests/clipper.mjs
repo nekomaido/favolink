@@ -14,6 +14,7 @@ export async function testClipper({ dir, base, api, user }) {
   );
   assert.equal(manifest.name, "Favolink Clipper");
   assert.equal(manifest.action.default_title, "Save to Favolink");
+  assert.equal(manifest.commands, undefined);
   const id = createHash("sha256")
     .update(Buffer.from(manifest.key, "base64"))
     .digest("hex")
@@ -49,6 +50,7 @@ export async function testClipper({ dir, base, api, user }) {
     await options.waitForFunction(
       () => !!document.querySelector("form")?.onsubmit,
     );
+    assert.equal(await options.locator(".fields p:visible, #manageKeys, #nativeKeys").count(), 0);
     await options.locator("#origin").fill("http://example.com");
     await options.getByRole("button", { name: "Save settings" }).click();
     await options.getByText(/HTTP is only supported/).waitFor();

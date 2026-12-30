@@ -23,20 +23,11 @@ npm run dev
 
 The current app and extension should be built together.
 
-## Controls
-
-| Action | Shortcut |
-| --- | --- |
-| Toolbar action | Ctrl+Shift+S or Command+Shift+S on macOS |
-| Always open the editor | Alt+Shift+S or Option+Shift+S on macOS |
-
-### Custom page shortcuts
+## Keyboard shortcuts
 
 Open **Favolink Clipper → Options → Keyboard shortcuts**. Click **Record** next to either action, press a combination such as **Ctrl+Shift+8**, then choose **Save settings**. Allow site access and refresh existing tabs. To replace a shortcut, click its current combination. Use **Clear** and save to remove it.
 
-These extra shortcuts run on ordinary HTTP and HTTPS pages with focus outside editable fields. They require optional access to those pages. Chrome or the operating system can intercept reserved keys. Clearing both shortcuts disables the page listener and requests removal of broad site access.
-
-Chrome's own toolbar and editor shortcuts remain active. Options shows their current assignments. Use **Customize in Chrome** to change them at `chrome://extensions/shortcuts`.
+These shortcuts run on ordinary HTTP and HTTPS pages with focus outside editable fields. They require optional access to those pages. Chrome or the operating system can intercept reserved keys. Clearing both shortcuts disables the page listener and requests removal of broad site access.
 
 The editor remembers your last folder on this site. Use the folder button to create a new folder. After enabling one-click saves, save settings once to load available folders, choose your default folder and save again. A deleted destination opens the editor for review.
 
@@ -64,4 +55,4 @@ npx playwright-core install chromium --no-shell
 npm run extension:test
 ```
 
-Run from the repository root. Chrome runs the app suite and Playwright Chromium tests the extension with a temporary profile and Worker on port 18789. The test copy pre-grants web access, simulates permission removal and invokes the toolbar handler programmatically. Tests press the custom shortcuts on a fixture page. Verify Chrome's permission prompts, toolbar button and native shortcuts manually when packaging.
+Run from the repository root. Chrome runs the app suite and Playwright Chromium tests the extension with a temporary profile and Worker on port 18789. The test copy pre-grants web access, simulates permission removal and invokes the toolbar handler programmatically. Tests press the custom shortcuts on a fixture page. Verify Chrome's permission prompts and toolbar button manually when packaging.

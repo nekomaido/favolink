@@ -51,8 +51,7 @@ async function loadFolders(origin: string, selected: number | null) {
     walk(null, "");
     loaded = origin;
     folder.value = rows.some((f) => f.id === selected) ? String(selected) : "";
-    hint.textContent =
-      "Select a folder and save settings. The editor remembers its last folder separately.";
+    hint.textContent = "";
   } catch {
     hint.textContent =
       "Sign in to Favolink, then reopen these settings to load folders.";
@@ -62,7 +61,7 @@ void loadFolders(previous.origin, previous.folder);
 field.oninput = () => {
   loaded = "";
   folder.replaceChildren(new Option("Unorganized", ""));
-  hint.textContent = "Save settings to load folders.";
+  hint.textContent = "";
 };
 form.oninput = () => {
   section.hidden = !quick.checked;

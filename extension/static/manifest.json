@@ -34,19 +34,5 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "options_page": "options.html",
-  "commands": {
-    "_execute_action": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+S",
-        "mac": "Command+Shift+S"
-      }
-    },
-    "review": {
-      "description": "Open the Favolink editor before saving",
-      "suggested_key": {
-        "default": "Alt+Shift+S"
-      }
-    }
-  }
+  "options_page": "options.html"
 }

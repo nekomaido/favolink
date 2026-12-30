@@ -1,5 +1,4 @@
 const hint = document.querySelector<HTMLElement>("#keyHint")!;
-const help = hint.textContent;
 const buttons = ["saveKey", "reviewKey"].map(
   (id) => document.getElementById(id) as HTMLButtonElement,
 );
@@ -10,7 +9,6 @@ const keys = (await chrome.storage.local.get({
 const hosts = ["https://*/*", "http://*/*"];
 const id = "favolink-shortcuts";
 let recording: HTMLButtonElement | undefined;
-let commands: chrome.commands.Command[] = [];
 
 function render() {
   for (const button of buttons) {
@@ -25,12 +23,12 @@ function render() {
 for (const button of buttons) {
   button.onclick = () => {
     recording = recording === button ? undefined : button;
-    hint.textContent = recording ? "Press a shortcut or Esc to cancel." : help;
+    hint.textContent = recording ? "Press a shortcut or Esc to cancel." : "";
     render();
   };
   button.onblur = () => {
     recording = undefined;
-    hint.textContent = help;
+    hint.textContent = "";
     render();
   };
   document.querySelector<HTMLButtonElement>(
@@ -53,10 +51,7 @@ document.addEventListener(
         hint.textContent = "Use Ctrl, Alt or Command with a letter or number.";
         return;
       }
-      if (
-        buttons.some((b) => b !== recording && keys[b.id] === key) ||
-        commands.some((c) => c.shortcut === key)
-      ) {
+      if (buttons.some((b) => b !== recording && keys[b.id] === key)) {
         hint.textContent = "Already assigned. Choose another combination.";
         return;
       }
@@ -64,23 +59,12 @@ document.addEventListener(
       recording.dispatchEvent(new Event("input", { bubbles: true }));
     }
     recording = undefined;
-    hint.textContent = help;
+    hint.textContent = "";
     render();
   },
   true,
 );
 render();
-async function showCommands() {
-  commands = await chrome.commands.getAll();
-  const label = (name: string) =>
-    commands.find((c) => c.name === name)?.shortcut || "Unassigned";
-  document.querySelector("#nativeKeys")!.textContent =
-    `Save: ${label("_execute_action")} · Editor: ${label("review")}`;
-}
-void showCommands();
-window.addEventListener("focus", showCommands);
-document.querySelector<HTMLButtonElement>("#manageKeys")!.onclick = () =>
-  void chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
 
 export async function saveShortcuts(quickHost?: string) {
   const enabled = Boolean(keys.saveKey || keys.reviewKey);

@@ -12,17 +12,10 @@
     <main>
       <header>
         <img alt="" width="24" height="24" src="icon-48.png" />
-        Favolink Clipper
+        <h1>Favolink Clipper</h1>
       </header>
       <form>
         <div class="fields">
-          <div>
-            <h1>Connect your library</h1>
-            <p>
-              Use the address where you sign in to Favolink in this Chrome
-              profile.
-            </p>
-          </div>
           <div class="field">
             <label for="origin">Favolink address</label>
             <input
@@ -35,13 +28,9 @@
           </div>
           <div class="field">
             <label class="row">
-              <input type="checkbox" id="quick" aria-describedby="quick-hint" />
+              <input type="checkbox" id="quick" />
               Save in one click
             </label>
-            <p id="quick-hint">
-              Skip the editor and save directly to your library. Chrome will ask
-              for access to your Favolink site.
-            </p>
           </div>
           <div id="destination" class="field" hidden>
             <label for="folder">Default folder</label>
@@ -53,16 +42,10 @@
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </div>
-            <p id="hint">
-              Save settings to load folders from your signed-in library.
-            </p>
+            <p id="hint" aria-live="polite"></p>
           </div>
           <section class="field" aria-labelledby="keys-title">
             <strong id="keys-title">Keyboard shortcuts</strong>
-            <p>
-              Click Record and press a combination with Ctrl, Alt or Command and
-              a letter or number.
-            </p>
             <div class="shortcut">
               <span>Save bookmark</span>
               <button
@@ -97,15 +80,7 @@
                 Clear
               </button>
             </div>
-            <p id="keyHint" aria-live="polite">
-              Custom shortcuts need access to web pages. Save settings and
-              reload open tabs to use them.
-            </p>
-            <div class="shortcut">
-              <span>Chrome shortcuts</span>
-              <button type="button" id="manageKeys">Customize in Chrome</button>
-            </div>
-            <p id="nativeKeys"></p>
+            <p id="keyHint" aria-live="polite"></p>
           </section>
         </div>
         <footer>
