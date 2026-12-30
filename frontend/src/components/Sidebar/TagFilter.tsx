@@ -95,18 +95,12 @@ export const TagFilter = observer(() => {
               onEdit={() => setEdit(t.id)}
               onClose={() => setEdit(null)}
               onSave={(title) => store.renameTag(t.id, title)}
-            >
-              <button
-                aria-label={'#' + t.title}
-                aria-pressed={tags.includes(t.id)}
-                disabled={tags.length >= 50 && !tags.includes(t.id)}
-                className={itemClass}
-              >
-                {tags.includes(t.id) && <Check className="size-3 shrink-0" />}
-                <span className="truncate">#{t.title}</span>
-                <span className="tabular-nums opacity-65">{store.counts.byTag[t.id] ?? 0}</span>
-              </button>
-            </EditableName>
+              pressed={tags.includes(t.id)}
+              disabled={tags.length >= 50 && !tags.includes(t.id)}
+              className={itemClass}
+              icon={tags.includes(t.id) && <Check className="size-3 shrink-0" />}
+              count={<span className="tabular-nums opacity-65">{store.counts.byTag[t.id] ?? 0}</span>}
+            />
           )
         )}
       </div>
@@ -120,7 +114,7 @@ export const ActiveFilters = observer(() => {
   if (!tags.length && !untagged) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
-      {tags.length > 1 && <span className="text-muted-foreground">Match all</span>}
+      {tags.length > 1 && <span className="text-muted-foreground">Match any</span>}
       {(untagged ? [0] : tags).map((id) => (
         <button
           key={id}

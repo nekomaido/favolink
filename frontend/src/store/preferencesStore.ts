@@ -2,7 +2,7 @@ import { makeAutoObservable, autorun } from 'mobx';
 
 class PreferencesStore {
   includeSubfolderItems = false;
-  displayFolderItemCounts = true;
+  displayFolderItemCounts = false;
 
   constructor() {
     makeAutoObservable(this);
@@ -31,7 +31,7 @@ class PreferencesStore {
 
       // The old preference was saved as true even without user interaction.
       this.includeSubfolderItems = data.folderScope === 'tree';
-      this.displayFolderItemCounts = data.displayFolderItemCounts !== false;
+      this.displayFolderItemCounts = data.displayFolderItemCounts === true;
     } catch {
       // Ignore storage errors - failing silently is acceptable for preferences
     }

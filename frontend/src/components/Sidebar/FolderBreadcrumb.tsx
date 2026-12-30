@@ -39,7 +39,6 @@ export const FolderBreadcrumb = observer(() => {
   const parents = path.slice(1, -1).slice(-2);
   const Icon = folder === 0 ? Library : folder === -1 ? Inbox : FolderOpen;
   const title = path.map((item) => item.title).join(' / ');
-  const deep = folder > 0 && store.prefStore.includeSubfolderItems;
 
   return (
     <Breadcrumb
@@ -82,7 +81,6 @@ export const FolderBreadcrumb = observer(() => {
             <BreadcrumbPage className="truncate font-medium">{current.title}</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
-        {deep && <div className="text-muted-foreground truncate text-xs">Including subfolders</div>}
       </div>
       {folder !== 0 && (
         <Button

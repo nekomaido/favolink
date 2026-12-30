@@ -307,7 +307,7 @@ const Table: React.FC = observer(() => {
   const deep = store.prefStore.includeSubfolderItems;
   useEffect(() => {
     store.fetchCounts();
-  }, [deep, store]);
+  }, [store]);
   useEffect(() => {
     const sort =
       sortByParam === 'created_at'

@@ -121,9 +121,9 @@ class MainStore {
   counts = {
     all: 0,
     unorganized: 0,
-    byFolder: {} as Record<number, number>,
     untagged: 0,
     byTag: {} as Record<number, number>,
+    byFolder: {} as Record<number, number>,
   };
   query = '';
   loaded = false;
@@ -153,9 +153,7 @@ class MainStore {
     });
   fetchCounts = () =>
     attempt(async () => {
-      const deep = this.prefStore.includeSubfolderItems;
-      const data = await api<typeof this.counts>('counts?deep=' + Number(deep));
-      if (this.prefStore.includeSubfolderItems === deep) this.counts = data;
+      this.counts = await api<typeof this.counts>('counts');
     });
   reload = async () => {
     await Promise.all([this.fetchItems(), this.fetchCounts(), this.fetchTags(), this.fetchFolders()]);
@@ -185,7 +183,7 @@ class MainStore {
       const saved = await api<Folder>(id ? 'folders/' + id : 'folders', data, id ? 'PATCH' : 'POST');
       const previous = this.folders.find((f) => f.id === saved.id);
       this.folders = [...this.folders.filter((f) => f.id !== saved.id), saved];
-      if (previous && previous.parent !== saved.parent) await Promise.all([this.fetchCounts(), this.fetchItems()]);
+      if (previous && previous.parent !== saved.parent) await this.fetchItems();
       return saved;
     });
   deleteFolder = (id: number) =>

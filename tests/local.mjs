@@ -168,9 +168,11 @@ try {
     ).total,
     1,
   );
-  assert.equal((await api("bookmarks?tags=" + label.id + ",99999")).total, 0);
-  assert.equal((await api("counts")).byFolder[parent.id] ?? 0, 0);
-  assert.equal((await api("counts?deep=1")).byFolder[parent.id], 1);
+  assert.equal((await api("bookmarks?tags=" + label.id + ",99999")).total, 1);
+  assert.equal((await api("bookmarks?tags=99998,99999")).total, 0);
+  const directCounts = (await api("counts")).byFolder;
+  assert.equal(directCounts[parent.id] ?? 0, 0);
+  assert.equal(directCounts[child.id], 1);
   const temp = await api("folders", { title: "Temp" }, 201);
   const tempChild = await api(
     "folders",
@@ -528,17 +530,36 @@ try {
     const all = library.getByRole("button", { name: /All bookmarks/ });
     await page.getByTitle("Design", { exact: true }).click();
     await page.getByText("No items.").waitFor();
-    const toggleSubfolders = async () => {
+    const toggleFolderSetting = async (name) => {
       await library.getByLabel("Folder settings").click();
-      await page
-        .getByRole("menuitemcheckbox", { name: "Include subfolders" })
-        .click();
+      await page.getByRole("menuitemcheckbox", { name }).click();
+      await page.getByRole("menu").waitFor({ state: "detached" });
+      await library.waitFor();
     };
-    await toggleSubfolders();
-    await page.getByText(/Including subfolders/).waitFor();
+    const folderRows = library.locator("[data-folder-name]");
+    const folderNames = await folderRows.evaluateAll((rows) =>
+      rows.map((row) => row.title),
+    );
+    assert.deepEqual(await folderRows.allTextContents(), folderNames);
+    await toggleFolderSetting("Show counts");
+    const countedRows = await folderRows.allTextContents();
+    assert.ok(countedRows.includes("Design0"));
+    assert.ok(countedRows.includes("Type1"));
+    await toggleFolderSetting("Show subfolders");
     await findBookmark.waitFor();
-    await toggleSubfolders();
+    assert.equal(
+      await page
+        .locator("header")
+        .getByText(/Showing subfolders/)
+        .count(),
+      0,
+    );
+    assert.deepEqual(await folderRows.allTextContents(), countedRows);
+    await toggleFolderSetting("Show subfolders");
     await page.getByText("No items.").waitFor();
+    assert.deepEqual(await folderRows.allTextContents(), countedRows);
+    await toggleFolderSetting("Show counts");
+    assert.deepEqual(await folderRows.allTextContents(), folderNames);
     await library.getByTitle("Type", { exact: true }).click();
     await findBookmark.waitFor();
     const folderPath = page
@@ -561,10 +582,15 @@ try {
     );
     assert.equal(await library.getByLabel("Find folder").count(), 0);
     assert.equal(await filterPanel.getByLabel("Find tag").count(), 0);
-    await filterPanel.getByRole("button", { name: /#live2d/ }).click();
     await filterPanel.getByRole("button", { name: /#Reference/ }).click();
     await page.getByText("No items.").waitFor();
+    await filterPanel.getByRole("button", { name: /#live2d/ }).click();
+    await page.getByText("Match any", { exact: true }).waitFor();
+    await findBookmark.waitFor();
     await filterPanel.getByRole("button", { name: /#Reference/ }).click();
+    await page
+      .getByText("Match any", { exact: true })
+      .waitFor({ state: "hidden" });
     await findBookmark.waitFor();
     await page.keyboard.press("Escape");
     await page
@@ -757,8 +783,16 @@ try {
       "Multi-select preview, cancellation and two-bookmark move passed",
     );
     await actions.getByLabel("Clear selection").click();
+    await studio.scrollIntoViewIfNeeded();
+    const labelBox = await studio.locator("[data-name]").boundingBox();
+    const iconBox = await studio.locator("svg").boundingBox();
     await studio.dblclick();
     await folderName.fill("Cancel edit");
+    assert.deepEqual(await folderName.boundingBox(), labelBox);
+    assert.deepEqual(
+      await library.locator("svg:has(+ span input)").boundingBox(),
+      iconBox,
+    );
     await folderName.press("Escape");
     await studio.press("F2");
     await folderName.fill("Studio archive");
@@ -824,18 +858,23 @@ try {
       parent.id,
     );
     await page.getByLabel("Options for Studio archive").click();
-    await page.getByRole("menuitem", { name: "Move to root" }).waitFor();
+    const moveMenu = page.getByRole("menuitem", { name: "Move folder" });
+    await moveMenu.waitFor();
     assert.equal(
-      await page.getByRole("menuitem", { name: /pin folder/i }).count(),
+      await page
+        .getByRole("menuitem", { name: /pin folder|move to root/i })
+        .count(),
       0,
     );
+    await moveMenu.click();
+    await chooseFolder("Root", "Parent folder");
     const [rootMove] = await Promise.all([
       page.waitForResponse(
         (r) =>
           r.request().method() === "PATCH" &&
           r.url().includes("/api/v1/folders/"),
       ),
-      page.getByRole("menuitem", { name: "Move to root" }).click(),
+      page.getByRole("button", { name: "Move folder" }).click(),
     ]);
     assert.equal((await rootMove.json()).parent, null);
     console.log(
@@ -867,8 +906,13 @@ try {
     await newTag.fill("Sketches");
     await newTag.press("Enter");
     const sketches = filterPanel.getByRole("button", { name: "#Sketches" });
+    const tagBox = await sketches.boundingBox();
     await sketches.dblclick();
     await newTag.fill("Textures");
+    assert.deepEqual(
+      await filterPanel.locator("[aria-pressed]:has(input)").boundingBox(),
+      tagBox,
+    );
     await newTag.blur();
     const textures = filterPanel.getByRole("button", { name: "#Textures" });
     await textures.waitFor();

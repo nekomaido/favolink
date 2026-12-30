@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -108,8 +108,7 @@ export const Folders = observer(() => {
 
   const style =
     'flex h-9 w-full items-center gap-2 rounded-md px-2 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium transition-colors duration-100 data-[over=true]:bg-primary/10 data-[over=true]:ring-1 data-[over=true]:ring-inset data-[over=true]:ring-primary/60';
-  const count = (n: number) =>
-    pref.displayFolderItemCounts && <span className="text-muted-foreground ml-auto text-xs tabular-nums">{n}</span>;
+  const count = (n: number) => <span className="text-muted-foreground ml-auto text-xs tabular-nums">{n}</span>;
   const tree = (parent: number | null, depth = 0) =>
     (store.folderChildren.get(parent) ?? []).map((f) => {
       const kids = store.folderChildren.has(f.id);
@@ -144,19 +143,14 @@ export const Folders = observer(() => {
               onActivate={() => open(f.id)}
               onClose={() => setEditing(null)}
               onSave={(title) => store.saveFolder({ title, parent: f.parent }, f.id)}
-            >
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-full min-w-0 flex-1 cursor-grab! justify-start px-0! font-normal"
-                data-folder-name
-                title={f.title}
-              >
-                <Icon className="text-muted-foreground size-4 shrink-0" />
-                <span className="truncate">{f.title}</span>
-                {count(store.counts.byFolder[f.id] ?? 0)}
-              </Button>
-            </EditableName>
+              className={buttonVariants({
+                variant: 'ghost',
+                size: 'sm',
+                className: 'h-full! min-w-0 flex-1 cursor-grab! justify-start! px-0! font-normal!',
+              })}
+              icon={<Icon className="text-muted-foreground size-4 shrink-0" />}
+              count={pref.displayFolderItemCounts && count(store.counts.byFolder[f.id] ?? 0)}
+            />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -184,12 +178,6 @@ export const Folders = observer(() => {
                   <FolderInput />
                   Move folder
                 </DropdownMenuItem>
-                {f.parent && (
-                  <DropdownMenuItem onSelect={() => store.saveFolder({ ...f, parent: null }, f.id)}>
-                    <CornerLeftUp />
-                    Move to root
-                  </DropdownMenuItem>
-                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => setAction({ mode: 'delete', folder: f })}>
                   <Trash2 />
@@ -251,7 +239,7 @@ export const Folders = observer(() => {
               checked={pref.includeSubfolderItems}
               onCheckedChange={pref.setIncludeSubfolderItems}
             >
-              Include subfolders
+              Show subfolders
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
               checked={pref.displayFolderItemCounts}

@@ -1,5 +1,4 @@
-import { useEffect, useRef, type ReactElement } from 'react';
-import { Slot } from 'radix-ui';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { Editable, EditableInput } from '@/components/ui/editable';
 
@@ -10,13 +9,13 @@ type Props = {
   onSave: (title: string) => void;
 };
 
-export function NameInput({ kind, name, onClose, onSave }: Props) {
+export function NameInput({ kind, name, onClose, onSave, inline = false }: Props & { inline?: boolean }) {
   const tag = kind === 'Tag';
   return (
     <Editable
       defaultEditing
       defaultValue={name}
-      className={tag ? 'max-w-full' : 'flex-1'}
+      className={inline ? 'absolute inset-0' : 'flex-1'}
       onEditingChange={(editing) => {
         if (!editing) onClose();
       }}
@@ -28,9 +27,10 @@ export function NameInput({ kind, name, onClose, onSave }: Props) {
       <EditableInput
         aria-label={kind + ' name'}
         maxLength={100}
+        style={inline ? { font: 'inherit' } : undefined}
         className={
-          tag
-            ? 'bg-field h-6.5 w-32 min-w-0 rounded-full px-2.5 text-xs md:text-xs'
+          inline
+            ? 'h-full min-w-0 border-0 p-0 text-inherit focus-visible:ring-0'
             : 'bg-field h-8 min-w-0 rounded-md px-2 text-sm'
         }
         onKeyDown={(event) => {
@@ -51,20 +51,60 @@ export function EditableName({
   editing,
   onEdit,
   onActivate,
-  children,
+  icon,
+  count,
+  className,
+  pressed,
+  disabled,
   ...props
 }: Props & {
   editing: boolean;
   onEdit: () => void;
   onActivate: () => void;
-  children: ReactElement;
+  icon: ReactNode;
+  count?: ReactNode;
+  className: string;
+  pressed?: boolean;
+  disabled?: boolean;
 }) {
   const timer = useRef<number>(undefined);
   const activate = useStableCallback(onActivate);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  if (editing) return <NameInput {...props} />;
+  const folder = props.kind === 'Folder';
+  const content = (
+    <>
+      {icon}
+      <span className="relative flex min-w-0">
+        {editing && (
+          <span
+            aria-hidden
+            className="border-ring pointer-events-none absolute -inset-x-1 -inset-y-0.5 rounded-sm border"
+          />
+        )}
+        {!folder && '#'}
+        <span className="relative min-w-0" data-name>
+          <span className={editing ? 'invisible block truncate' : 'block truncate'}>{props.name}</span>
+          {editing && <NameInput {...props} inline />}
+        </span>
+      </span>
+      {count}
+    </>
+  );
+  if (editing)
+    return (
+      <div className={className} aria-pressed={pressed}>
+        {content}
+      </div>
+    );
   return (
-    <Slot.Root
+    <button
+      type="button"
+      className={className}
+      data-folder-name={folder ? '' : undefined}
+      title={folder ? props.name : undefined}
+      aria-label={folder ? undefined : '#' + props.name}
+      aria-pressed={pressed}
+      disabled={disabled}
       aria-keyshortcuts="F2"
       aria-description="Double-click or press F2 to rename"
       onClick={(e) => {
@@ -81,7 +121,7 @@ export function EditableName({
         }
       }}
     >
-      {children}
-    </Slot.Root>
+      {content}
+    </button>
   );
 }

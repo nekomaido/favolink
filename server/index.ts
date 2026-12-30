@@ -78,7 +78,7 @@ app.delete("/folders/:id", async (c) => {
 });
 app.get("/counts", async (c) => {
   const db = c.env.DB;
-  const [all, labels, tree] = await db.batch<{
+  const [all, labels, folderCounts] = await db.batch<{
     total: number;
     unorganized: number;
     untagged: number;
@@ -89,9 +89,7 @@ app.get("/counts", async (c) => {
     ),
     db.prepare("SELECT tag id,count(*) total FROM links GROUP BY tag"),
     db.prepare(
-      c.req.query("deep") !== "1"
-        ? "SELECT folder id,count(*) total FROM bookmarks WHERE folder IS NOT NULL GROUP BY folder"
-        : "WITH RECURSIVE sizes(id,n) AS (SELECT folder,count(*) FROM bookmarks WHERE folder IS NOT NULL GROUP BY folder UNION ALL SELECT folders.parent,n FROM folders JOIN sizes ON folders.id=sizes.id WHERE folders.parent IS NOT NULL) SELECT id,sum(n) total FROM sizes GROUP BY id",
+      "SELECT folder id,count(*) total FROM bookmarks WHERE folder IS NOT NULL GROUP BY folder",
     ),
   ]);
   return c.json({
@@ -99,7 +97,7 @@ app.get("/counts", async (c) => {
     unorganized: all.results[0].unorganized,
     untagged: all.results[0].untagged,
     byTag: Object.fromEntries(labels.results.map((r) => [r.id, r.total])),
-    byFolder: Object.fromEntries(tree.results.map((r) => [r.id, r.total])),
+    byFolder: Object.fromEntries(folderCounts.results.map((r) => [r.id, r.total])),
   });
 });
 app.post("/related", async (c) => {
@@ -175,9 +173,9 @@ app.get("/bookmarks", async (c) => {
       ...new Set(z.array(id).max(50).parse(tags.split(",").map(Number))),
     ];
     where.push(
-      "id IN (SELECT bookmark FROM links WHERE tag IN (SELECT value FROM json_each(?)) GROUP BY bookmark HAVING count(*)=?)",
+      "id IN (SELECT bookmark FROM links WHERE tag IN (SELECT value FROM json_each(?)))",
     );
-    args.push(JSON.stringify(selected), selected.length);
+    args.push(JSON.stringify(selected));
   }
   const clause =
     " FROM bookmarks b " + (where.length ? "WHERE " + where.join(" AND ") : "");
