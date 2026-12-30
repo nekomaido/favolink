@@ -13,7 +13,7 @@ import { Spinner } from '@/components/ui/spinner.tsx';
 
 const formSchema = z
   .object({
-    key:z.string().optional(),username: z
+    username: z
       .string()
       .min(2, { message: 'Username must be at least 2 characters.' })
       .max(30, { message: 'Username must be at most 30 characters.' }),
@@ -58,7 +58,7 @@ export const UserCreate = ({ onSuccess }: { onSuccess?: () => void }) => {
               Choose a username and a password of at least 12 characters.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">{!['localhost','127.0.0.1'].includes(location.hostname)&&<Input type="password" placeholder="Setup key" {...form.register('key')}/>}
+          <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-3">
               <FormField
                 control={form.control}

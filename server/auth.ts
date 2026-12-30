@@ -4,7 +4,6 @@ import { z } from "zod";
 export type Env = {
   Bindings: {
     AUTH_LIMIT: RateLimit;
-    SETUP_KEY?: string;
     DB: D1Database;
     IMAGES: R2Bucket;
     TEST_FIXTURE?: string;
@@ -126,18 +125,13 @@ app.use("*", async (c, next) => {
         { error: "Please wait a minute before trying again." },
         429,
       );
-    const input = await c.req.json<{ key?: string }>();
+    const input = await c.req.json<{ current?: string }>();
     const { username, password } = credentials.parse(input);
     const change = path === "/auth/change";
     if (change && !owner?.active)
       return c.json({ error: "Sign in first" }, 401);
     if (path === "/auth/setup") {
       if (owner) return c.json({ error: "Already initialized" }, 409);
-      if (
-        !["127.0.0.1", "localhost"].includes(url.hostname) &&
-        (!c.env.SETUP_KEY || input.key !== c.env.SETUP_KEY)
-      )
-        return c.json({ error: "A valid setup key is required." }, 403);
     } else if (
       !owner ||
       (!change && username !== owner.username) ||
@@ -146,10 +140,7 @@ app.use("*", async (c, next) => {
         bytes(
           await derive(
             change
-              ? z
-                  .string()
-                  .max(256)
-                  .parse((input as { current: string }).current)
+              ? z.string().max(256).parse(input.current)
               : password,
             owner.salt,
           ),

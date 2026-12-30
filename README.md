@@ -58,4 +58,6 @@ The app and Clipper share [the Favolink vector mark](public/favolink.svg). Run `
 
 ## Hosting considerations
 
-The checked-in D1 identifier is a placeholder. Local work requires no live buckets or databases. Before a separate production rollout, provision a database and private bucket, configure the bindings, initialize the schema and set a strong SETUP_KEY Worker secret for the first account. Keep the test fixture flag unset. Verify outbound URL policy, password hashing costs and platform quotas on the intended hosting plan before opening access. The CI workflow tests only and does not publish resources.
+The checked-in D1 identifier is a placeholder. Local work requires no live buckets or databases. For production, provision a database and private bucket, configure the bindings and initialize the schema. Keep the test fixture flag unset. Verify outbound URL policy, password hashing costs and platform quotas on the intended hosting plan before opening access. The CI workflow tests only and does not publish resources.
+
+**Create your account immediately after deployment.** The first person to complete registration becomes the sole owner. Further registration closes automatically.
