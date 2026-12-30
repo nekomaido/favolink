@@ -817,8 +817,16 @@ try {
     const labelBox = await studio.locator("[data-name]").boundingBox();
     const iconBox = await studio.locator("svg").boundingBox();
     await studio.dblclick();
-    await folderName.fill("Cancel edit");
     assert.deepEqual(await folderName.boundingBox(), labelBox);
+    await folderName.fill("Cancel edit");
+    const expanded = await folderName.boundingBox();
+    assert.ok(expanded.width > labelBox.width);
+    assert.equal(expanded.x, labelBox.x);
+    assert.equal(expanded.height, labelBox.height);
+    await folderName.fill("W".repeat(100));
+    assert.ok((await folderName.boundingBox()).width < (await library.boundingBox()).width);
+    await folderName.fill("A");
+    assert.ok((await folderName.boundingBox()).width < labelBox.width);
     assert.deepEqual(
       await library
         .locator("[data-folder-handle]:has(+ span input) svg")
@@ -942,11 +950,16 @@ try {
     const sketches = filterPanel.getByRole("button", { name: "#Sketches" });
     const tagBox = await sketches.boundingBox();
     await sketches.dblclick();
-    await newTag.fill("Textures");
     assert.deepEqual(
       await filterPanel.locator("[aria-pressed]:has(input)").boundingBox(),
       tagBox,
     );
+    const initialWidth = (await newTag.boundingBox()).width;
+    await newTag.fill("Longer tag name");
+    assert.ok((await newTag.boundingBox()).width > initialWidth);
+    await newTag.fill("A");
+    assert.ok((await newTag.boundingBox()).width < initialWidth);
+    await newTag.fill("Textures");
     await newTag.blur();
     const textures = filterPanel.getByRole("button", { name: "#Textures" });
     await textures.waitFor();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { Editable, EditableInput } from '@/components/ui/editable';
 
@@ -11,11 +11,13 @@ type Props = {
 
 export function NameInput({ kind, name, onClose, onSave, inline = false }: Props & { inline?: boolean }) {
   const tag = kind === 'Tag';
+  const [draft, setDraft] = useState(name);
   return (
     <Editable
       defaultEditing
       defaultValue={name}
-      className={inline ? 'absolute inset-0' : 'flex-1'}
+      className={inline ? 'relative' : 'flex-1'}
+      onValueChange={inline ? setDraft : undefined}
       onEditingChange={(editing) => {
         if (!editing) onClose();
       }}
@@ -24,13 +26,18 @@ export function NameInput({ kind, name, onClose, onSave, inline = false }: Props
         if (title && title !== name) onSave(title);
       }}
     >
+      {inline && (
+        <span aria-hidden className="invisible min-w-[1ch] overflow-hidden whitespace-pre">
+          {draft || '\u00a0'}
+        </span>
+      )}
       <EditableInput
         aria-label={kind + ' name'}
         maxLength={100}
         style={inline ? { font: 'inherit' } : undefined}
         className={
           inline
-            ? 'h-full min-w-0 border-0 p-0 text-inherit focus-visible:ring-0'
+            ? 'absolute inset-0 h-full min-w-0 border-0 p-0 text-inherit focus-visible:ring-0'
             : 'bg-field h-8 min-w-0 rounded-md px-2 text-sm'
         }
         onKeyDown={(event) => {
@@ -83,8 +90,7 @@ export function EditableName({
         )}
         {!folder && '#'}
         <span className="relative min-w-0" data-name>
-          <span className={editing ? 'invisible block truncate' : 'block truncate'}>{props.name}</span>
-          {editing && <NameInput {...props} inline />}
+          {editing ? <NameInput {...props} inline /> : <span className="block truncate">{props.name}</span>}
         </span>
       </span>
       {count}
