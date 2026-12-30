@@ -313,7 +313,14 @@ try {
       );
       await firstCheck.press("Space");
       assert.equal(await firstCheck.isChecked(), false);
+      await firstCheck.click();
+      await actions.getByRole("button", { name: "Select all", exact: true }).click();
+      await page.locator("header").getByLabel("Clear all", { exact: true }).waitFor();
+      assert.equal(await bookmarks.getByRole("checkbox", { checked: true }).count(), await bookmarks.count());
+      await actions.getByRole("button", { name: "Clear all", exact: true }).click();
+      await actions.waitFor({ state: "hidden" });
       await page
+        .locator("header")
         .getByRole("button", { name: "Select all", exact: true })
         .click();
       await actions.waitFor();
@@ -326,6 +333,7 @@ try {
         await page.locator("[data-bookmark]").count(),
       );
       await page
+        .locator("header")
         .getByRole("button", { name: "Clear all", exact: true })
         .click();
       await actions.waitFor({ state: "hidden" });
@@ -1068,6 +1076,12 @@ try {
     );
     if (process.env.CAPTURE_UI)
       await page.screenshot({ path: ".wrangler/folder-mobile.png" });
+    await selectMode.click();
+    await checkboxes.first().click();
+    await actions.getByLabel("Select all", { exact: true }).click();
+    await actions.getByLabel("Clear all", { exact: true }).waitFor();
+    assert.ok(await actions.evaluate((bar) => bar.scrollWidth <= bar.clientWidth));
+    await actions.getByLabel("Clear selection").click();
     await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
     await all.waitFor();
     await filterPanel.waitFor();

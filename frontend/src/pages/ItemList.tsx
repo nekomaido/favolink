@@ -42,10 +42,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx';
 import { Button } from '@/components/ui/button.tsx';
-import { CheckCheck, ListX, PlusIcon, LayoutGrid, SquareDashedMousePointer } from 'lucide-react';
+import { PlusIcon, LayoutGrid, SquareDashedMousePointer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dashboard } from '@/layouts/Dashboard.tsx';
-import { BulkActionControls } from '@/components/Table/Controls/BulkActionControls.tsx';
+import { BulkActionControls, PageSelectionButton } from '@/components/Table/Controls/BulkActionControls.tsx';
 import { useUrlState } from '@/hooks/useUrlState.ts';
 import { useItemListState } from '@/hooks/useItemListState.ts';
 import { SidebarToggler } from '@/components/Sidebar/SidebarToggler.tsx';
@@ -418,7 +418,6 @@ const Table: React.FC = observer(() => {
     table.resetRowSelection();
     setSelecting(false);
   };
-  const allSelected = table.getIsAllPageRowsSelected();
   useEffect(() => {
     if (!selecting) return;
     const shortcuts = (event: KeyboardEvent) => {
@@ -466,18 +465,7 @@ const Table: React.FC = observer(() => {
           >
             <SquareDashedMousePointer />
           </Button>
-          {selecting && (
-            <Button
-              variant="outline"
-              className="w-9 px-0 @4xl/main:w-24"
-              aria-label={allSelected ? 'Clear all' : 'Select all'}
-              title={allSelected ? 'Clear selection on this page' : 'Select all bookmarks on this page'}
-              onClick={() => table.toggleAllPageRowsSelected(!allSelected)}
-            >
-              {allSelected ? <ListX className="@4xl/main:hidden" /> : <CheckCheck className="@4xl/main:hidden" />}
-              <span className="hidden @4xl/main:inline">{allSelected ? 'Clear all' : 'Select all'}</span>
-            </Button>
-          )}
+          {selecting && <PageSelectionButton table={table} />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button aria-label="Layout" title="Layout" size="icon" variant="outline">

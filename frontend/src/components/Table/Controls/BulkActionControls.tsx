@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import * as React from 'react';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button.tsx';
-import { FolderInput, RefreshCw, TagsIcon, Trash, X } from 'lucide-react';
+import { CheckCheck, FolderInput, ListX, RefreshCw, TagsIcon, Trash, X } from 'lucide-react';
 import { StoreContext } from '@/store/storeContext.ts';
 import { Spinner } from '@/components/ui/spinner.tsx';
 import { DeleteDialog } from '@/components/Table/Controls/DeleteDialog.tsx';
@@ -21,6 +21,28 @@ import { BulkTagSelect } from '@/components/Table/Controls/TagSelect.tsx';
 import { observer } from 'mobx-react-lite';
 
 const keepOpen = (event: Event) => event.preventDefault();
+
+export function PageSelectionButton({ table, inBar = false }: { table: Table<ItemType>; inBar?: boolean }) {
+  const allSelected = table.getIsAllPageRowsSelected();
+  const label = allSelected ? 'Clear all' : 'Select all';
+  const Icon = allSelected ? ListX : CheckCheck;
+  const props = {
+    'aria-label': label,
+    title: allSelected ? 'Clear selection on this page' : 'Select all bookmarks on this page',
+    onClick: () => table.toggleAllPageRowsSelected(!allSelected),
+  };
+  return inBar ? (
+    <ActionBarItem {...props} onSelect={keepOpen}>
+      <Icon />
+      <span className="hidden @2xl/main:inline">{label}</span>
+    </ActionBarItem>
+  ) : (
+    <Button {...props} variant="outline" className="w-9 px-0 @4xl/main:w-24">
+      <Icon className="@4xl/main:hidden" />
+      <span className="hidden @4xl/main:inline">{label}</span>
+    </Button>
+  );
+}
 
 export const BulkActionControls = observer(({ table, onClose }: { table: Table<ItemType>; onClose: () => void }) => {
   const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
@@ -87,6 +109,7 @@ export const BulkActionControls = observer(({ table, onClose }: { table: Table<I
         </ActionBarSelection>
         <ActionBarSeparator />
         <ActionBarGroup className="gap-1">
+          <PageSelectionButton table={table} inBar />
           <Popover open={moving} onOpenChange={setMoving}>
             <PopoverTrigger asChild>
               <ActionBarItem aria-label="Move bookmarks" title="Move" onSelect={keepOpen}>
