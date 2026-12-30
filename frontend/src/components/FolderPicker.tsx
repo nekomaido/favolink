@@ -1,3 +1,4 @@
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useContext, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { Folder as FolderIcon, FolderPlus, FolderRoot, Inbox } from 'lucide-react';
@@ -80,6 +81,7 @@ export const FolderDialog = observer(
       }
       setBusy(false);
     };
+    const focusProps = useDialogFocus();
     return (
       <Dialog
         open
@@ -87,7 +89,7 @@ export const FolderDialog = observer(
           if (!v && !busy) onClose();
         }}
       >
-        <DialogContent className="sm:max-w-sm" onKeyDown={(e) => e.stopPropagation()}>
+        <DialogContent {...focusProps} className="sm:max-w-sm" onKeyDown={(e) => e.stopPropagation()}>
           <DialogTitle>{deleting ? 'Delete folder' : 'Move folder'}</DialogTitle>
           <DialogDescription className={deleting ? 'break-words' : 'sr-only'}>
             {deleting

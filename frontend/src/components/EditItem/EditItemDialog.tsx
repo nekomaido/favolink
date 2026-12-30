@@ -1,3 +1,4 @@
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog.tsx';
 import EditItemForm from '@/components/EditItem/EditItemForm.tsx';
 import { observer } from 'mobx-react-lite';
@@ -10,22 +11,15 @@ export const EditItemDialog = observer(() => {
     return store.items.find((item) => item.id === store.modalOpenItemID);
   }, [store.items, store.modalOpenItemID]);
 
+  const focusProps = useDialogFocus();
   return (
     <Dialog onOpenChange={store.setIsItemModalOpen} modal={true} open={store.isItemModalOpen}>
       <DialogContent
-        onEscapeKeyDown={(e) => {
-          e.preventDefault();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && !e.defaultPrevented) {
-            store.setIsItemModalOpen(false);
-          }
-        }}
+        {...focusProps}
         aria-describedby={undefined}
-        onOpenAutoFocus={(e) => e.preventDefault()}
         className="w-[100dvw] max-w-6xl rounded-none p-0 md:w-[95dvw] md:rounded-xl"
       >
-        <DialogTitle className="sr-only">Edit Item</DialogTitle>
+        <DialogTitle className="sr-only">{item ? 'Edit Bookmark' : 'Create Bookmark'}</DialogTitle>
         <EditItemForm isCloseWindowOnSubmit={false} item={item} />
       </DialogContent>
     </Dialog>

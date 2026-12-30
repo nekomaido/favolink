@@ -1,3 +1,10 @@
+import {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+} from '@/components/ui/context-menu';
 import { useContext, useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import {
@@ -7,7 +14,7 @@ import {
   Folder,
   FolderOpen,
   Plus,
-  MoreHorizontal,
+  Settings2,
   ChevronRight,
   FolderPlus,
   Pencil,
@@ -19,11 +26,9 @@ import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/component
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,
-  DropdownMenuItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
   DropdownMenuCheckboxItem,
-  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { useItemListState } from '@/hooks/useItemListState';
 import { StoreContext } from '@/store/storeContext';
@@ -121,71 +126,69 @@ export const Folders = observer(() => {
           open={expanded}
           onOpenChange={(value) => (value ? expand(f.id) : setCollapsed((prev) => [...prev, f.id]))}
         >
-          <FolderRow
-            folder={f}
-            className={'group/folder cursor-grab select-none ' + style}
-            aria-current={folder === f.id ? 'page' : undefined}
-          >
-            {kids ? (
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="icon-xs" className="-mx-1" aria-label={'Toggle ' + f.title}>
-                  <ChevronRight className={expanded ? 'rotate-90 transition-transform' : 'transition-transform'} />
-                </Button>
-              </CollapsibleTrigger>
-            ) : (
-              <span className="w-4 shrink-0" />
-            )}
-            <EditableName
-              kind="Folder"
-              name={f.title}
-              editing={editing === f.id}
-              onEdit={() => setEditing(f.id)}
-              onActivate={() => open(f.id)}
-              onClose={() => setEditing(null)}
-              onSave={(title) => store.saveFolder({ title, parent: f.parent }, f.id)}
-              className={buttonVariants({
-                variant: 'ghost',
-                size: 'sm',
-                className: 'h-full! min-w-0 flex-1 cursor-grab! justify-start! px-0! font-normal!',
-              })}
-              icon={<Icon className="text-muted-foreground size-4 shrink-0" />}
-              count={pref.displayFolderItemCounts && count(store.counts.byFolder[f.id] ?? 0)}
-            />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  aria-label={'Options for ' + f.title}
-                  className="text-muted-foreground hover:text-foreground rounded p-0.5 opacity-0 group-hover/folder:opacity-100 focus:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
-                >
-                  <MoreHorizontal className="size-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                onCloseAutoFocus={(event) => {
-                  if (document.activeElement?.matches('[data-slot=editable-input]')) event.preventDefault();
-                }}
+          <ContextMenu>
+            <ContextMenuTrigger asChild disabled={editing === f.id || !!source}>
+              <FolderRow
+                folder={f}
+                className={'cursor-grab select-none ' + style}
+                aria-current={folder === f.id ? 'page' : undefined}
               >
-                <DropdownMenuItem disabled={creating} onSelect={() => create(f.id)}>
-                  <FolderPlus />
-                  New subfolder
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setEditing(f.id)}>
-                  <Pencil />
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setAction({ mode: 'move', folder: f })}>
-                  <FolderInput />
-                  Move folder
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => setAction({ mode: 'delete', folder: f })}>
-                  <Trash2 />
-                  Delete folder
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </FolderRow>
+                {kids ? (
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="icon-xs" className="-mx-1" aria-label={'Toggle ' + f.title}>
+                      <ChevronRight className={expanded ? 'rotate-90 transition-transform' : 'transition-transform'} />
+                    </Button>
+                  </CollapsibleTrigger>
+                ) : (
+                  <span className="w-4 shrink-0" />
+                )}
+                <EditableName
+                  kind="Folder"
+                  name={f.title}
+                  editing={editing === f.id}
+                  onEdit={() => setEditing(f.id)}
+                  onActivate={() => open(f.id)}
+                  onClose={() => setEditing(null)}
+                  onSave={(title) => store.saveFolder({ title, parent: f.parent }, f.id)}
+                  className={buttonVariants({
+                    variant: 'ghost',
+                    size: 'sm',
+                    className: 'h-full! min-w-0 flex-1 cursor-grab! justify-start! px-0! font-normal!',
+                  })}
+                  icon={
+                    <span data-folder-handle>
+                      <Icon className="text-muted-foreground size-4 shrink-0" />
+                    </span>
+                  }
+                  count={pref.displayFolderItemCounts && count(store.counts.byFolder[f.id] ?? 0)}
+                />
+              </FolderRow>
+            </ContextMenuTrigger>
+            <ContextMenuContent
+              onCloseAutoFocus={(event) => {
+                if (document.activeElement?.matches('[data-slot=editable-input]')) event.preventDefault();
+              }}
+            >
+              <ContextMenuItem disabled={creating} onSelect={() => create(f.id)}>
+                <FolderPlus />
+                New subfolder
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => setEditing(f.id)}>
+                <Pencil />
+                Rename
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => setAction({ mode: 'move', folder: f })}>
+                <FolderInput />
+                Move folder
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem variant="destructive" onSelect={() => setAction({ mode: 'delete', folder: f })}>
+                <Trash2 />
+                Delete folder
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
+
           {kids && (
             <CollapsibleContent>
               <div className={depth < 6 ? 'ml-4 flex flex-col border-l pl-1' : 'flex flex-col'}>
@@ -231,7 +234,7 @@ export const Folders = observer(() => {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="size-7" aria-label="Folder settings">
-              <MoreHorizontal />
+              <Settings2 />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>

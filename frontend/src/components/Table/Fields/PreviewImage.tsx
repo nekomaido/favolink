@@ -66,13 +66,17 @@ export const PreviewImage = ({
         thumbnail
       ) : (
         <Dialog>
-          <DialogTrigger asChild>{thumbnail}</DialogTrigger>
+          <DialogTrigger asChild>
+            <button type="button" aria-label="Preview image" className={cn('block w-full', !isLoaded && 'hidden')}>
+              {thumbnail}
+            </button>
+          </DialogTrigger>
           <DialogContent
             aria-describedby={undefined}
             showCloseButton={false}
             className="w-max border-0 bg-transparent p-0 shadow-none"
           >
-            <DialogTitle className="hidden">Image Preview</DialogTitle>
+            <DialogTitle className="sr-only">Image Preview</DialogTitle>
             <DialogClose asChild>
               <button
                 type="button"

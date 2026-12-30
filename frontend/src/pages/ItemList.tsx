@@ -42,7 +42,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx';
 import { Button } from '@/components/ui/button.tsx';
-import { CheckCheck, ListX, PlusIcon, LayoutGrid, Folder, SquareDashedMousePointer } from 'lucide-react';
+import { CheckCheck, ListX, PlusIcon, LayoutGrid, SquareDashedMousePointer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dashboard } from '@/layouts/Dashboard.tsx';
 import { BulkActionControls } from '@/components/Table/Controls/BulkActionControls.tsx';
@@ -54,21 +54,6 @@ import { FolderBreadcrumb } from '@/components/Sidebar/FolderBreadcrumb';
 import { ActiveFilters } from '@/components/Sidebar/TagFilter';
 import { LibraryDrag } from '@/components/LibraryDrag';
 import { bookmarkRow } from '@/lib/drag';
-const FolderLink = observer(({ id }: { id: number }) => {
-  const store = useContext(StoreContext);
-  const { selectFolder } = useItemListState();
-  const path = store.folderPaths.get(id);
-  return path ? (
-    <button
-      className="text-muted-foreground hover:text-foreground inline-flex max-w-full items-center gap-1.5 text-xs"
-      aria-label={'Open folder ' + path}
-      onClick={() => selectFolder(id)}
-    >
-      <Folder className="size-3.5 shrink-0" />
-      <span className="truncate">{path}</span>
-    </button>
-  ) : null;
-});
 
 const columns: ColumnDef<ItemType>[] = [
   {
@@ -106,13 +91,6 @@ const columns: ColumnDef<ItemType>[] = [
         </a>
       );
     },
-  },
-  {
-    accessorKey: 'folder',
-    header: 'Folder',
-    enableSorting: false,
-    enableHiding: true,
-    cell: ({ row }) => <FolderLink id={row.original.folder} />,
   },
   {
     accessorKey: 'tags',
@@ -172,8 +150,6 @@ const columns: ColumnDef<ItemType>[] = [
   },
 ];
 
-const cardColumns = columns.filter((column) => !('accessorKey' in column && column.accessorKey === 'folder'));
-
 const Table: React.FC = observer(() => {
   const store = React.useContext(StoreContext);
 
@@ -206,7 +182,6 @@ const Table: React.FC = observer(() => {
     'image',
     'title',
     'url',
-    'folder',
     'tags',
     'description',
     'comments',
@@ -347,7 +322,7 @@ const Table: React.FC = observer(() => {
     rowCount: store.total,
     getRowId: (row) => String(row.id),
     data: store.items,
-    columns: layout === 'cards' ? cardColumns : columns,
+    columns,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),

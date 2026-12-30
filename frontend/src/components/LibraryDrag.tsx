@@ -43,6 +43,8 @@ function useLibraryItem(source: DragSource) {
     source.kind === 'bookmarks' && moving?.kind === 'bookmarks' && moving.items.some((item) => item.id === source.id);
   function activate(event: SyntheticEvent, name: string) {
     const target = event.target as Element;
+    // Reserve a long press on the name for the context menu.
+    if (name === 'onTouchStart' && source.kind === 'folder' && !target.closest('[data-folder-handle]')) return;
     if (
       !event.currentTarget.contains(target) ||
       target.closest('a,input,[role=checkbox],button:not([data-folder-name])')

@@ -12,10 +12,6 @@ export const SettingsAbout = () => {
             nekomaido
           </a>
         </div>
-        <p className="text-sm">Your private bookmark library</p>
-        <code className="bg-muted max-w-full select-all rounded px-2 py-1 text-xs break-all">
-          {window.location.origin}
-        </code>
       </div>
       <p className="text-muted-foreground text-center text-xs">MIT License · Original software © 2025 Denis Dvali</p>
     </div>

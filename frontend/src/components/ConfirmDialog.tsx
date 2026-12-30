@@ -1,3 +1,4 @@
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import type { ReactElement } from 'react';
 import {
   AlertDialog,
@@ -13,18 +14,29 @@ import {
 import { buttonVariants } from '@/components/ui/button';
 
 type ConfirmDialogProps = {
-  children: ReactElement;
+  children?: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description: string;
   action: string;
   onConfirm: () => void;
 };
 
-export function ConfirmDialog({ children, title, description, action, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  children,
+  title,
+  description,
+  action,
+  onConfirm,
+  open,
+  onOpenChange,
+}: ConfirmDialogProps) {
+  const focusProps = useDialogFocus();
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
-      <AlertDialogContent>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {children && <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>}
+      <AlertDialogContent {...(children ? {} : focusProps)}>
         <AlertDialogHeader className="min-w-0">
           <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

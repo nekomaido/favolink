@@ -1,3 +1,4 @@
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useContext, useState } from 'react';
 import {
   ChevronLeft,
@@ -37,9 +38,11 @@ export const SettingsDialog = observer(() => {
   const [selected, setSelected] = useState(store.preSelectedItemSettingsModal ?? sections[0].id);
   const [showMenu, setShowMenu] = useState(!store.preSelectedItemSettingsModal);
 
+  const focusProps = useDialogFocus();
   return (
     <Dialog open onOpenChange={store.setIsSettingsModalOpen}>
       <DialogContent
+        {...focusProps}
         aria-describedby={undefined}
         className="h-dvh max-w-full overflow-hidden rounded-none border-0 p-0 md:h-[min(660px,92dvh)] md:max-w-[min(920px,94vw)] md:rounded-xl md:border"
       >

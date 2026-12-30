@@ -137,6 +137,7 @@ export const DuplicatesList = observer(({ url }: { url: string }) => {
               </div>
             ) : (
               <PreviewImage
+                inline
                 imageUrl={item.image}
                 item={item}
                 className="max-h-[64px] w-auto rounded-md object-contain shadow-sm"

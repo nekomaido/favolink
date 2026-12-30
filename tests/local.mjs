@@ -277,6 +277,12 @@ try {
     for (const layout of ["list", "table", "cards"]) {
       await page.getByRole("button", { name: "Layout", exact: true }).click();
       await page.getByLabel(layout + " layout").click();
+      assert.equal(
+        await page
+          .getByRole("menuitemcheckbox", { name: "Folder", exact: true })
+          .count(),
+        0,
+      );
       await page.keyboard.press("Escape");
       await page.locator(".item-list--" + layout).waitFor();
       assert.equal(await checkboxes.count(), 0);
@@ -331,7 +337,7 @@ try {
       assert.equal(await checkboxes.count(), 0);
       assert.equal(
         await page.getByLabel("Open folder Design / Type").count(),
-        layout === "cards" ? 0 : 1,
+        0,
       );
     }
     const card = page
@@ -384,14 +390,29 @@ try {
     await actions.getByLabel("Clear selection").click();
     await actions.waitFor({ state: "hidden" });
     await cover.click();
-    const editDialog = page.getByRole("dialog", { name: "Edit Item" });
+    const editDialog = page.getByRole("dialog", { name: "Edit Bookmark" });
     await editDialog.waitFor();
     assert.equal(
       await editDialog.getByRole("button", { name: "New folder" }).count(),
       0,
     );
+    const expectFocus = async (locator) => {
+      await page.waitForFunction((element) => element === document.activeElement, await locator.elementHandle());
+    };
+    await expectFocus(editDialog.getByLabel("URL", { exact: true }));
+    await editDialog.getByRole("button", { name: "Preview image" }).click();
+    const imageDialog = page.getByRole("dialog", { name: "Image Preview" });
+    await imageDialog.waitFor();
+    await page.keyboard.press("Escape");
+    await imageDialog.waitFor({ state: "detached" });
+    await editDialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("alertdialog").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog").waitFor({ state: "detached" });
     await chooseFolder("Unorganized");
-    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.keyboard.press("Escape");
+    await editDialog.waitFor({ state: "detached" });
+    await expectFocus(card);
     await page.getByText("Browser test", { exact: true }).first().click();
     await page.getByLabel("Title", { exact: true }).fill("Browser test edited");
     assert.equal(await folderField().innerText(), "Design / Type");
@@ -582,22 +603,31 @@ try {
     );
     assert.equal(await library.getByLabel("Find folder").count(), 0);
     assert.equal(await filterPanel.getByLabel("Find tag").count(), 0);
-    await filterPanel.getByRole("button", { name: /#Reference/ }).click();
-    await page.getByText("No items.").waitFor();
+    const artworkTag = filterPanel.getByRole("button", { name: "#UX/UI" });
+    const artwork = page.getByText("Imported artwork", { exact: true });
+    await artworkTag.click();
+    await artwork.waitFor();
+    await folderPath.getByLabel("Folder path: All bookmarks").waitFor();
+    assert.equal(new URL(page.url()).searchParams.has("folder"), false);
+    await findBookmark.waitFor({ state: "hidden" });
     await filterPanel.getByRole("button", { name: /#live2d/ }).click();
     await page.getByText("Match any", { exact: true }).waitFor();
     await findBookmark.waitFor();
-    await filterPanel.getByRole("button", { name: /#Reference/ }).click();
+    await artwork.waitFor();
+    await artworkTag.click();
+    await artwork.waitFor({ state: "hidden" });
     await page
       .getByText("Match any", { exact: true })
       .waitFor({ state: "hidden" });
     await findBookmark.waitFor();
-    await page.keyboard.press("Escape");
-    await page
-      .locator("main")
-      .getByText("Clear filters", { exact: true })
-      .click();
-    await folderPath.getByLabel("Clear folder").click();
+    await library.getByTitle("Type", { exact: true }).click();
+    await folderPath.getByText("Type", { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.has("tags"), false);
+    await filterPanel.getByRole("button", { name: /Untagged/ }).click();
+    await page.getByText("HTML test", { exact: true }).waitFor();
+    await folderPath.getByLabel("Folder path: All bookmarks").waitFor();
+    await page.locator("main").getByText("Clear filters", { exact: true }).click();
+    await findBookmark.waitFor();
     await page.getByText("HTML test", { exact: true }).waitFor();
     await library.getByRole("button", { name: "New folder" }).click();
     const folderName = library.getByLabel("Folder name", { exact: true });
@@ -790,14 +820,16 @@ try {
     await folderName.fill("Cancel edit");
     assert.deepEqual(await folderName.boundingBox(), labelBox);
     assert.deepEqual(
-      await library.locator("svg:has(+ span input)").boundingBox(),
+      await library
+        .locator("[data-folder-handle]:has(+ span input) svg")
+        .boundingBox(),
       iconBox,
     );
     await folderName.press("Escape");
     await studio.press("F2");
     await folderName.fill("Studio archive");
     await folderName.press("Enter");
-    await page.getByLabel("Options for Studio archive").click();
+    await library.getByTitle("Studio archive").click({ button: "right" });
     await page.getByRole("menuitem", { name: "Move folder" }).click();
     await chooseFolder("Design", "Parent folder");
     await page.getByRole("button", { name: "Move folder" }).click();
@@ -857,7 +889,7 @@ try {
       library.getByTitle("Design", { exact: true }),
       parent.id,
     );
-    await page.getByLabel("Options for Studio archive").click();
+    await archive.click({ button: "right" });
     const moveMenu = page.getByRole("menuitem", { name: "Move folder" });
     await moveMenu.waitFor();
     assert.equal(
@@ -881,7 +913,7 @@ try {
       "Card click, image drag and folder nesting and root moves passed",
     );
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Edit Item" });
+    const dialog = page.getByRole("dialog", { name: "Create Bookmark" });
     await dialog.getByLabel("Title", { exact: true }).fill("Keep my draft");
     await dialog.getByRole("button", { name: "New folder" }).click();
     await page.getByLabel("Folder name").fill("Reading");
@@ -891,9 +923,11 @@ try {
       await dialog.getByLabel("Title", { exact: true }).inputValue(),
       "Keep my draft",
     );
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.getByLabel("Title", { exact: true }).press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await expectFocus(page.getByRole("button", { name: "Add", exact: true }));
     console.log(
-      "Folder navigation, combined filters, drag-and-drop and bulk move passed",
+      "Folder navigation, library-wide tag filters, drag-and-drop and bulk move passed",
     );
     const addTag = filterPanel.getByRole("button", {
       name: "Add tag",
@@ -931,8 +965,9 @@ try {
     await filterPanel
       .getByRole("button", { name: "#live2d", pressed: true })
       .waitFor();
-    await filterPanel.getByLabel("Delete tags").click();
-    const removeTag = filterPanel.getByLabel("Delete live2d");
+    assert.equal(await filterPanel.getByLabel("Delete tags").count(), 0);
+    await tagButton.click({ button: "right" });
+    const removeTag = page.getByRole("menuitem", { name: "Delete tag" });
     const confirmTag = page.getByRole("alertdialog", {
       name: "Delete #live2d?",
     });
@@ -940,10 +975,10 @@ try {
     await confirmTag.getByRole("button", { name: "Cancel" }).click();
     await confirmTag.waitFor({ state: "detached" });
     assert.equal((await api("bookmarks?tags=" + live.id)).total, 2);
+    await tagButton.click({ button: "right" });
     await removeTag.click();
     await confirmTag.getByRole("button", { name: "Delete tag" }).click();
-    await removeTag.waitFor({ state: "detached" });
-    await filterPanel.getByLabel("Done").click();
+    await tagButton.waitFor({ state: "detached" });
     await page.getByText("HTML test", { exact: true }).waitFor();
     assert.equal(
       (await api("tags")).some((tag) => tag.id === live.id),
@@ -982,7 +1017,10 @@ try {
       .getByText("Browser Extension", { exact: true })
       .waitFor();
     await settingsDialog.getByRole("tab", { name: "About" }).click();
-    await settingsDialog.getByText("Your private bookmark library").waitFor();
+    await settingsDialog.getByText(/MIT License/).waitFor();
+    const aboutText = await settingsDialog.innerText();
+    assert.ok(!aboutText.includes("Your private bookmark library"));
+    assert.ok(!aboutText.includes(new URL(page.url()).origin));
     assert.equal(await settingsDialog.locator('[data-slot="card"]').count(), 0);
     await page.getByRole("tab", { name: "Storage" }).click();
     const clearCache = page.getByRole("button", { name: "Clear cache" });
@@ -1021,7 +1059,7 @@ try {
     await all.waitFor();
     await filterPanel.waitFor();
     if (process.env.CAPTURE_UI) {
-      await filterPanel.getByLabel("Delete tags").hover();
+      await filterPanel.getByLabel("Add tag").hover();
       await page.screenshot({ path: ".wrangler/drag-sidebar.png" });
     }
     await library.getByTitle("Links", { exact: true }).first().click();
