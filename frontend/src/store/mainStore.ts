@@ -21,14 +21,11 @@ async function attempt<T>(job: () => Promise<T>) {
   }
 }
 import {
-  CreateUserType,
   ItemDraft,
   TagChoice,
   ItemType,
   LoginType,
-  UpdatePasswordType,
-  UpdateUsernameType,
-  UserType,
+  NewPasswordType,
 } from '@/lib/types.ts';
 
 import { preferencesStore } from './preferencesStore.ts';
@@ -45,6 +42,9 @@ class MainStore {
   items: ItemType[] = [];
   tags: Record<number, Tag> = {};
   folders: Folder[] = [];
+  get folderById() {
+    return new Map(this.folders.map((f) => [f.id, f]));
+  }
   get tagsArray() {
     return Object.values(this.tags).sort((a, b) => a.title.localeCompare(b.title));
   }
@@ -70,9 +70,7 @@ class MainStore {
     walk(null, '');
     return paths;
   }
-  user: UserType | null = null;
-  isAuthRequired = null;
-  isSetupRequired = null;
+  authState: 'loading' | 'setup' | 'locked' | 'authenticated' = 'loading';
   isSettingsModalOpen: boolean = false;
   preSelectedItemSettingsModal: string | null = null;
   isItemModalOpen: boolean = false;
@@ -83,15 +81,8 @@ class MainStore {
     makeAutoObservable(this); // Makes state observable and actions transactional
   }
 
-  setIsSetupRequired = (val: boolean) => {
-    this.isSetupRequired = val;
-  };
-  setUser = (user: UserType) => {
-    this.user = user;
-  };
-
-  setIsAuthRequired = (val: boolean) => {
-    this.isAuthRequired = val;
+  setAuthState = (state: MainStore['authState']) => {
+    this.authState = state;
   };
   setItems = (val: ItemType[]) => {
     this.items = val;
@@ -120,6 +111,7 @@ class MainStore {
   total = 0;
   counts = {
     all: 0,
+    archived: 0,
     unorganized: 0,
     untagged: 0,
     byTag: {} as Record<number, number>,
@@ -178,6 +170,12 @@ class MainStore {
     });
   createFolder = (parent: number | null) =>
     this.saveFolder({ title: untitled(this.folderChildren.get(parent) ?? []), parent });
+  setFolderStyle = <K extends 'color' | 'icon'>(id: number, field: K, value: Folder[K]) =>
+    attempt(async () => {
+      await api('folders/' + id + '/' + field, { [field]: value }, 'PATCH');
+      const folder = this.folderById.get(id);
+      if (folder) folder[field] = value;
+    });
   saveFolder = (data: Omit<Folder, 'id'>, id?: number) =>
     attempt(async () => {
       const saved = await api<Folder>(id ? 'folders/' + id : 'folders', data, id ? 'PATCH' : 'POST');
@@ -190,6 +188,13 @@ class MainStore {
     attempt(async () => {
       await api('folders/' + id, {}, 'DELETE');
       return this.reload();
+    });
+  archiveItems = (ids: number[], restore = false) =>
+    attempt(async () => {
+      await api('bookmarks/bulk', { action: restore ? 'restore' : 'archive', ids });
+      await Promise.all([this.fetchItems(), this.fetchCounts()]);
+      toast.success(restore ? 'Restored to library' : 'Archived');
+      return true;
     });
   moveItems = (ids: number[], folder: number | null) =>
     attempt(async () => {
@@ -246,33 +251,19 @@ class MainStore {
       if (refreshImage && data.image) await api('images/' + id, {}, 'DELETE');
       return this.reload();
     });
-  getUser = async () => {
-    const me = await attempt(() => api<{ username: string | null; setup: boolean }>('auth/me'));
-    if (!me) {
-      this.setIsSetupRequired(false);
-      this.setIsAuthRequired(true);
-      return null;
-    }
-    this.setIsSetupRequired(me.setup);
-    this.setIsAuthRequired(!me.username && !me.setup);
-    if (!me.username) return null;
-    this.setUser({ username: me.username, id: 1 });
-    return true;
+  checkSession = async () => {
+    const me = await attempt(() => api<{ authenticated: boolean; setup: boolean }>('auth/me'));
+    this.setAuthState(me?.setup ? 'setup' : me?.authenticated ? 'authenticated' : 'locked');
   };
-  authenticate = (action: string, values: LoginType) =>
+  authenticate = (action: 'login' | 'setup' | 'change', values: LoginType) =>
     attempt(async () => {
-      const { username } = await api<{ username: string }>('auth/' + action, values);
-      this.setUser({ username, id: 1 });
-      this.setIsSetupRequired(false);
-      this.setIsAuthRequired(false);
+      await api('auth/' + action, values);
+      this.setAuthState('authenticated');
       return true;
     });
-  createUser = (values: CreateUserType) => this.authenticate('setup', values);
+  setupPassword = (values: NewPasswordType) => this.authenticate('setup', values);
   login = (values: LoginType) => this.authenticate('login', values);
-  updateUsername = (values: UpdateUsernameType & { current: string }) =>
-    this.authenticate('change', { ...values, password: values.current });
-  updatePassword = (values: UpdatePasswordType & { current: string }) =>
-    this.authenticate('change', { ...values, username: this.user.username });
+  updatePassword = (values: NewPasswordType & { current: string }) => this.authenticate('change', values);
   logOut = () =>
     attempt(async () => {
       await api('auth/logout', {});

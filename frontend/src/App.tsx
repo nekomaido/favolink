@@ -4,7 +4,6 @@ import { useContext, useEffect } from 'react';
 import { StoreContext } from './store/storeContext';
 import { Login } from './pages/Login.tsx';
 import { Setup } from './pages/Setup.tsx';
-import { SetupAuth } from './pages/SetupAuth.tsx';
 import { SetupImport } from './pages/SetupImport.tsx';
 import { SetupIntegrations } from './pages/SetupIntegrations.tsx';
 import { Toaster } from './components/ui/sonner';
@@ -18,10 +17,10 @@ const InitMiddleware = observer(() => {
   const store = useContext(StoreContext);
 
   useEffect(() => {
-    void store.getUser();
+    void store.checkSession();
   }, [store]);
 
-  if (store.isSetupRequired === null || store.isAuthRequired === null) {
+  if (store.authState === 'loading') {
     return (
       <div className="bg-background flex h-full min-h-screen w-full flex-col items-center justify-center">
         <Spinner className="h-10 w-10" />
@@ -41,7 +40,7 @@ const AuthMiddleware = observer(() => {
   const store = useContext(StoreContext);
   const location = useLocation();
 
-  if (store.isAuthRequired) {
+  if (store.authState === 'locked') {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
   return <Outlet />;
@@ -50,7 +49,7 @@ const AuthMiddleware = observer(() => {
 const SetupMiddleware = observer(() => {
   const store = useContext(StoreContext);
 
-  if (store.isSetupRequired) {
+  if (store.authState === 'setup') {
     return <Navigate to="/setup" replace />;
   }
 
@@ -69,7 +68,6 @@ const router = createBrowserRouter([
             element: <AuthMiddleware />,
             children: [
               { path: '/', element: <ItemList /> },
-              { path: '/setup/auth', element: <SetupAuth /> },
               { path: '/setup/import', element: <SetupImport /> },
               { path: '/setup/integrations', element: <SetupIntegrations /> },
               { path: '/create-item', element: <CreateItem /> },

@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { LogOut } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import z from 'zod';
@@ -8,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { StoreContext } from '@/store/storeContext';
 
-const password = z.string().min(12, { message: 'Password must be at least 12 characters.' });
+const password = z.string().max(256).min(12, { message: 'Password must be at least 12 characters.' });
 const formSchema = z
   .object({
     current: z.string().min(1),
@@ -34,7 +35,6 @@ export function UserPasswordEdit() {
   return (
     <Form {...form}>
       <form aria-label="Change password" onSubmit={form.handleSubmit(submit)} className="grid gap-4">
-        <h3 className="font-semibold tracking-tight">Change password</h3>
         <FormField
           control={form.control}
           name="current"
@@ -82,10 +82,16 @@ export function UserPasswordEdit() {
             )}
           />
         </div>
-        <Button type="submit" className="justify-self-end" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting && <Spinner />}
-          Change password
-        </Button>
+        <div className="flex items-center justify-between gap-2">
+          <Button type="button" variant="outline" onClick={store.logOut}>
+            <LogOut />
+            Log out
+          </Button>
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting && <Spinner />}
+            Change password
+          </Button>
+        </div>
       </form>
     </Form>
   );

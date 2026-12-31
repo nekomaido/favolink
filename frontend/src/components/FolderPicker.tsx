@@ -1,7 +1,8 @@
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useContext, useState } from 'react';
 import { observer } from 'mobx-react-lite';
-import { Folder as FolderIcon, FolderPlus, FolderRoot, Inbox } from 'lucide-react';
+import { FolderPlus, FolderRoot, Inbox } from 'lucide-react';
+import { FolderIcon } from './FolderIcon';
 import { Button } from '@/components/ui/button';
 import { NameInput } from './EditableName';
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -47,7 +48,7 @@ export const FolderSelect = observer(
           {options.length > 0 && <SelectSeparator />}
           {options.map(([id, path]) => (
             <SelectItem key={id} value={String(id)} className="*:last:min-w-0">
-              <FolderIcon />
+              <FolderIcon folder={store.folderById.get(id)} />
               <span className="truncate" title={path}>
                 {path}
               </span>

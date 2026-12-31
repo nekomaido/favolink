@@ -1,3 +1,8 @@
+import { useContext } from 'react';
+import { Archive, ArchiveRestore, Pencil } from 'lucide-react';
+import { StoreContext } from '@/store/storeContext';
+import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from './ui/context-menu';
+import { ARCHIVED } from '../../../shared';
 import {
   useRef,
   useState,
@@ -22,13 +27,14 @@ import {
   type Modifier,
 } from '@dnd-kit/core';
 import { getEventCoordinates, useCombinedRefs } from '@dnd-kit/utilities';
-import { Folder as FolderIcon } from 'lucide-react';
+import { FolderIcon } from './FolderIcon';
+import { mobileQuery } from '@/hooks/use-mobile';
 import type { Folder } from '../../../shared';
 
-type Bookmark = { id: number; title: string; url: string };
+type Bookmark = { archived?: boolean; id: number; title: string; url: string };
 export type DragSource =
   | { kind: 'bookmarks'; id: number; items: Bookmark[] }
-  | { kind: 'folder'; id: number; parent: number | null; title: string };
+  | ({ kind: 'folder' } & Folder);
 
 const previewLimit = 3;
 const stackStep = 50;
@@ -43,6 +49,8 @@ function useLibraryItem(source: DragSource) {
     source.kind === 'bookmarks' && moving?.kind === 'bookmarks' && moving.items.some((item) => item.id === source.id);
   function activate(event: SyntheticEvent, name: string) {
     const target = event.target as Element;
+    // The mobile drawer covers the library. Use Move in the action bar instead.
+    if (name === 'onTouchStart' && source.kind === 'bookmarks' && window.matchMedia(mobileQuery).matches) return;
     // Reserve a long press on the name for the context menu.
     if (name === 'onTouchStart' && source.kind === 'folder' && !target.closest('[data-folder-handle]')) return;
     if (
@@ -65,9 +73,27 @@ export function BookmarkRow({
   as: Row,
   drag,
   ...props
-}: HTMLAttributes<HTMLElement> & { as: ElementType; drag: DragSource }) {
+}: HTMLAttributes<HTMLElement> & { as: ElementType; drag: Extract<DragSource, { kind: 'bookmarks' }> }) {
   const item = useLibraryItem(drag);
-  return <Row {...props} {...item} />;
+  const store = useContext(StoreContext);
+  const restore = !!drag.items[0]?.archived;
+  const Icon = restore ? ArchiveRestore : Archive;
+  const label = restore ? 'Restore' : 'Archive';
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <Row {...props} {...item} />
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onSelect={() => store.openItemEditModal(drag.id)}>
+          <Pencil /> Edit bookmark
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => void store.archiveItems(drag.items.map(b => b.id), restore)}>
+          <Icon /> {drag.items.length > 1 ? label + ' ' + drag.items.length + ' bookmarks' : label}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
 }
 
 export function useDestination(folder: number, space = false) {
@@ -95,8 +121,9 @@ const folderUnderPointer: CollisionDetection = ({ pointerCoordinates, droppableC
   const id = target.data.current.folder;
   const source = active.data.current as DragSource;
   if (source.kind === 'bookmarks') {
-    if (id === 0) return [];
-  } else if (id === -1 || source.parent === (id || null) || node.closest('[data-branch="' + source.id + '"]')) {
+    const archived = source.items[0]?.archived;
+    if ((id === 0 && !archived) || (id === ARCHIVED && archived)) return [];
+  } else if (id < 0 || source.parent === (id || null) || node.closest('[data-branch="' + source.id + '"]')) {
     return [];
   }
   return [{ id: target.id }];
@@ -174,7 +201,7 @@ function pickup({ active, activatorEvent }: DragStartEvent) {
         className="bg-sidebar text-sidebar-foreground absolute flex w-max max-w-[min(224px,76vw)] items-center gap-2 rounded-sm px-2 py-1 text-sm"
         style={{ left: point.x - origin.left + 12, top: point.y - origin.top + 10 }}
       >
-        <FolderIcon className="text-muted-foreground size-4 shrink-0" />
+        <FolderIcon folder={source} />
         <span className="truncate">{source.title}</span>
       </div>
     );

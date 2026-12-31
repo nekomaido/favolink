@@ -8,3 +8,5 @@ extension/favolink-clipper-*.zip
 *.log
 .idea/
 .playwright/
+dist-node/
+.favolink/

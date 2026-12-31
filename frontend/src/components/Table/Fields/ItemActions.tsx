@@ -8,11 +8,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx';
 import { Button } from '@/components/ui/button.tsx';
-import { EllipsisVertical } from 'lucide-react';
+import { Archive, ArchiveRestore, EllipsisVertical } from 'lucide-react';
 import { DeleteDialog } from '@/components/Table/Controls/DeleteDialog.tsx';
 
 export const ItemsActions = ({ row }) => {
   const itemID = row.original.id;
+  const restore = !!row.original.archived;
+  const ArchiveIcon = restore ? ArchiveRestore : Archive;
   const store = React.useContext(StoreContext);
   const handleEdit = () => {
     store.openItemEditModal(itemID);
@@ -46,6 +48,9 @@ export const ItemsActions = ({ row }) => {
         <DropdownMenuContent align="end" className="w-40">
           <DropdownMenuItem onClick={handleEdit}>Edit bookmark</DropdownMenuItem>
           <DropdownMenuItem onClick={handleRefetch}>Refetch metadata</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void store.archiveItems([itemID], restore)}>
+            <ArchiveIcon /> {restore ? 'Restore' : 'Archive'}
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DeleteDialog onConfirm={handleDelete} itemsCount={1}>
             <div className="focus:bg-accent focus:text-accent-foreground hover:bg-destructive/90 relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm transition-colors outline-none select-none hover:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-50">

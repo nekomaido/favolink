@@ -1,0 +1,13 @@
+services:
+  favolink:
+    build: .
+    ports:
+      - "127.0.0.1:${FAVOLINK_PORT:-8787}:8787"
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-}
+    volumes:
+      - library:/data
+    restart: unless-stopped
+
+volumes:
+  library:

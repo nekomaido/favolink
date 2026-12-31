@@ -205,7 +205,7 @@ const EditItemForm = observer(
       setForceImageRefetch(true);
     };
 
-    const renderTextField = (name: keyof ItemType, label: string, isDisabled = false) => (
+    const renderTextField = (name: keyof ItemDraft, label: string, isDisabled = false) => (
       <FormField
         control={form.control}
         name={name}
@@ -227,7 +227,7 @@ const EditItemForm = observer(
       />
     );
 
-    const renderTextareaField = (name: keyof ItemType, label: string) => (
+    const renderTextareaField = (name: keyof ItemDraft, label: string) => (
       <FormField
         control={form.control}
         name={name}
@@ -377,7 +377,7 @@ const EditItemForm = observer(
               </div>
             )}
           </div>
-          <div className="grid shrink-0 grid-cols-2 justify-end gap-2 border-t p-4 sm:flex sm:px-6">
+          <div className="grid shrink-0 grid-cols-2 justify-end gap-2 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex sm:px-6 max-sm:[&_button]:h-11 max-sm:[&_button]:px-2">
             {item && (
               <div className="sm:mr-auto">
                 <DeleteDialog onConfirm={() => handleDelete(item.id)} itemsCount={1}>

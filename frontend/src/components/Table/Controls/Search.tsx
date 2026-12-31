@@ -18,7 +18,7 @@ export function Search<TData>({ table, globalFilter }: DataTableToolbarProps<TDa
   };
 
   return (
-    <InputGroup>
+    <InputGroup className="@max-2xl/main:h-10">
       <InputGroupInput
         value={globalFilter ?? ''}
         onChange={(e) => updateSearch(String(e.target.value))}
@@ -27,16 +27,18 @@ export function Search<TData>({ table, globalFilter }: DataTableToolbarProps<TDa
             updateSearch('');
           }
         }}
+        aria-label="Search bookmarks"
+        enterKeyHint="search"
         name="search"
-        className="h-9 pl-6 @max-sm/main:px-1.5!"
+        className="h-9 pl-6"
         placeholder="Search..."
       />
-      <InputGroupAddon className="@max-md/main:hidden">
+      <InputGroupAddon>
         <SearchIcon />
       </InputGroupAddon>
       {isFiltered && (
         <InputGroupAddon align="inline-end" onClick={() => updateSearch('')}>
-          <InputGroupButton>
+          <InputGroupButton aria-label="Clear search">
             <X className="mt-[1px]" /> <Kbd className="@max-2xl/main:hidden pointer-coarse:hidden">Esc</Kbd>
           </InputGroupButton>
         </InputGroupAddon>

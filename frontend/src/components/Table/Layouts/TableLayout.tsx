@@ -31,7 +31,7 @@ export const TableLayout = ({ table, rows, rowProps, selecting }) => {
             className="onhover-container"
           >
             {selecting && (
-              <TableCell>
+              <TableCell data-field="selection">
                 <BookmarkCheckbox row={row} />
               </TableCell>
             )}
@@ -40,6 +40,9 @@ export const TableLayout = ({ table, rows, rowProps, selecting }) => {
               return (
                 <TableCell
                   key={cell.id}
+                  data-field={cell.column.id}
+                  data-label={typeof cell.column.columnDef.header === 'string' ? cell.column.columnDef.header : undefined}
+                  data-empty={!isPinned && !cell.getValue() ? '' : undefined}
                   className={cn(
                     'text-left align-middle break-normal whitespace-normal',
                     cell.column.columnDef.meta?.class || '',

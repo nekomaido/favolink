@@ -2,8 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parse } from "jsonc-parser";
-import { input, password, confirm } from "@inquirer/prompts";
-import { credentials, derive } from "../server/credentials.ts";
+import { replacement } from "./new-credentials.mjs";
 
 function target(remote, directory) {
   if (!remote) return ["--local", "--persist-to", directory];
@@ -39,7 +38,7 @@ function target(remote, directory) {
 export async function resetAuth(
   remote,
   directory = ".wrangler/library",
-  prompts = { input, password, confirm },
+  prompts,
 ) {
   const flags = target(remote, directory);
   if (!remote) console.log("Local D1", directory);
@@ -67,43 +66,17 @@ export async function resetAuth(
       throw new Error("D1 command failed.");
     return rows;
   }
-  const owner = execute("SELECT username FROM owner WHERE id=1")[0].results[0];
-  if (!owner) throw new Error("No existing account to reset.");
-  console.log("Current username", JSON.stringify(owner.username));
-  const username = await prompts.input({
-    message: "New username",
-    default: owner.username,
-  });
-  const secret = await prompts.password({
-    message: "New password (12–256 characters)",
-  });
-  const parsed = credentials.safeParse({ username, password: secret });
-  if (!parsed.success)
-    throw new Error(
-      "Use 1–64 characters for the username and 12–256 for the password.",
-    );
-  if (secret !== (await prompts.password({ message: "Repeat password" })))
-    throw new Error("Passwords did not match.");
-  if (
-    !(await prompts.confirm({
-      message: `Reset the ${remote ? "REMOTE" : "local"} account and sign out all devices?`,
-      default: false,
-    }))
-  )
-    return;
-
-  const salt = crypto.randomUUID();
-  const digest = await derive(secret, salt);
-  // Encode user input as a SQLite blob literal to keep it out of SQL syntax.
-  const name = Buffer.from(parsed.data.username).toString("hex");
-  const result = execute(`UPDATE owner SET username=CAST(X'${name}' AS TEXT),
-    salt='${salt}', password='${digest}' WHERE id=1 RETURNING id;
+  const owner = execute("SELECT id FROM owner WHERE id=1")[0].results[0];
+  const updated = await replacement(owner, remote, prompts);
+  if (!updated) return;
+  const { salt, digest } = updated;
+  const result = execute(`UPDATE owner SET salt='${salt}', password='${digest}' WHERE id=1 RETURNING id;
     DELETE FROM sessions;`);
   if (result.length !== 2 || result[0].results[0]?.id !== 1)
     throw new Error(
       "Could not verify the reset. Check the account before retrying.",
     );
-  console.log("Account reset. Sign in again on each device.");
+  console.log("Password reset. Sign in again on each device.");
 }
 
 if (

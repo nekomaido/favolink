@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -13,7 +13,6 @@ import { Auth } from '@/layouts/Auth.tsx';
 import { Spinner } from '@/components/ui/spinner.tsx';
 
 const formSchema = z.object({
-  username: z.string().min(1, { message: 'Username is required' }),
   password: z.string().min(1, { message: 'Password is required' }),
 });
 export const Login = observer(() => {
@@ -23,7 +22,7 @@ export const Login = observer(() => {
 
   // Redirect if user already logged in
   useEffect(() => {
-    if (store.isAuthRequired) {
+    if (store.authState !== 'authenticated') {
       return;
     }
 
@@ -32,7 +31,7 @@ export const Login = observer(() => {
       : '/';
     navigate(redirectUrl, { replace: true });
   }, [
-    store.isAuthRequired,
+    store.authState,
     location.state?.from?.pathname,
     location.state?.from?.search,
     location.state?.from?.hash,
@@ -42,7 +41,6 @@ export const Login = observer(() => {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      username: '',
       password: '',
     },
   });
@@ -58,24 +56,10 @@ export const Login = observer(() => {
           <form onSubmit={form.handleSubmit(onSubmit)}>
             <Card>
               <CardHeader>
-                <CardTitle className="text-xl">Sign in to your account</CardTitle>
-                <CardDescription>Enter your username and password below</CardDescription>
+                <CardTitle className="text-xl">Sign in to Favolink</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="flex flex-col gap-6 pb-3 text-left">
-                  <FormField
-                    control={form.control}
-                    name="username"
-                    render={({ field }) => (
-                      <FormItem className="gap-3">
-                        <FormLabel>Username</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Enter your username" autoComplete="username" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
                   <FormField
                     control={form.control}
                     name="password"
@@ -85,7 +69,7 @@ export const Login = observer(() => {
                           <FormLabel>Password</FormLabel>
                         </div>
                         <FormControl>
-                          <Input type="password" autoComplete="password" placeholder="Enter your password" {...field} />
+                          <Input type="password" autoComplete="current-password" placeholder="Enter your password" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

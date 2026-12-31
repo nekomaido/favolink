@@ -1,6 +1,8 @@
+import { ARCHIVED } from '../../../../shared';
 import { Fragment, useContext } from 'react';
 import { observer } from 'mobx-react-lite';
-import { Check, FolderOpen, Inbox, Library, X } from 'lucide-react';
+import { Archive, Check, Inbox, Library, X } from 'lucide-react';
+import { FolderIcon } from '../FolderIcon';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -23,9 +25,10 @@ export const FolderBreadcrumb = observer(() => {
   const store = useContext(StoreContext);
   const { folder, selectFolder } = useItemListState();
   const path = [{ id: 0, title: 'All bookmarks' }];
+  if (folder === ARCHIVED) path.push({ id: ARCHIVED, title: 'Archived' });
   if (folder === -1) path.push({ id: -1, title: 'Unorganized' });
   if (folder > 0) {
-    const byId = new Map(store.folders.map((item) => [item.id, item]));
+    const byId = store.folderById;
     const ancestors: typeof path = [];
     let item = byId.get(folder);
     while (item) {
@@ -37,7 +40,7 @@ export const FolderBreadcrumb = observer(() => {
   }
   const current = path[path.length - 1];
   const parents = path.slice(1, -1).slice(-2);
-  const Icon = folder === 0 ? Library : folder === -1 ? Inbox : FolderOpen;
+  const Icon = folder === 0 ? Library : folder === ARCHIVED ? Archive : Inbox;
   const title = path.map((item) => item.title).join(' / ');
 
   return (
@@ -48,7 +51,7 @@ export const FolderBreadcrumb = observer(() => {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon-sm" aria-label={'Folder path: ' + title} title={title}>
-            <Icon className="text-muted-foreground" />
+            {folder > 0 ? <FolderIcon folder={store.folderById.get(folder)} /> : <Icon className="text-muted-foreground" />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-h-[60dvh] max-w-[min(22rem,90vw)] overflow-y-auto">
@@ -60,7 +63,7 @@ export const FolderBreadcrumb = observer(() => {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <div className="hidden min-w-0 @md/main:block" title={title}>
+      <div className="min-w-0" title={title}>
         <BreadcrumbList className="flex-nowrap gap-1 sm:gap-1">
           {parents.map(({ id, title }, index) => {
             const visible = index === parents.length - 1 ? 'hidden @4xl/main:flex' : 'hidden @7xl/main:flex';
@@ -78,7 +81,7 @@ export const FolderBreadcrumb = observer(() => {
             );
           })}
           <BreadcrumbItem className="min-w-0">
-            <BreadcrumbPage className="truncate font-medium">{current.title}</BreadcrumbPage>
+            <BreadcrumbPage className="truncate font-medium @max-2xl/main:text-base @max-2xl/main:font-semibold">{current.title}</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </div>
@@ -86,7 +89,7 @@ export const FolderBreadcrumb = observer(() => {
         <Button
           variant="ghost"
           size="icon-xs"
-          className="text-muted-foreground hidden @2xl/main:inline-flex"
+          className="text-muted-foreground @max-2xl/main:size-9"
           aria-label="Clear folder"
           onClick={() => selectFolder(0)}
         >

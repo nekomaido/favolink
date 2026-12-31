@@ -1,26 +1,8 @@
 import z from 'zod';
 
-export type CreateUserType = {
-  username: string;
-  password: string;
-  confirm_password: string;
-};
+export type LoginType = { password: string };
 
-export type LoginType = {
-  username: string;
-  password: string;
-};
-
-export type UpdateUsernameType = {
-  username: string;
-};
-
-export type UserType = {
-  id: number;
-  username: string;
-};
-
-export type UpdatePasswordType = {
+export type NewPasswordType = {
   password: string;
   confirm_password: string;
 };
@@ -53,6 +35,6 @@ export const ItemSchema = z.object({
 });
 
 export type ItemDraft = z.infer<typeof ItemSchema>;
-export type ItemType = Omit<ItemDraft, 'tags'> & { tags: number[] };
+export type ItemType = Omit<ItemDraft, 'tags'> & { tags: number[]; archived?: boolean };
 
 export type LayoutType = 'table' | 'cards' | 'list';

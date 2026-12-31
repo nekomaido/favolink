@@ -447,16 +447,17 @@ const Table: React.FC = observer(() => {
 
   return (
     <div className="relative flex h-full flex-col">
-      <header className="bg-background sticky top-0 z-50 flex min-h-14 w-full items-center gap-1 border-b px-2 backdrop-blur-sm @2xl/main:gap-1.5 @2xl/main:px-4 @3xl/main:grid @3xl/main:grid-cols-[1fr_min(48%,48rem)_1fr] group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
+      <header className="library-header bg-background shrink-0 sticky top-0 z-50 flex min-h-14 w-full items-center gap-1 border-b px-2 backdrop-blur-sm @2xl/main:gap-1.5 @2xl/main:px-4 @3xl/main:grid @3xl/main:grid-cols-[1fr_min(48%,48rem)_1fr] group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
         <div className="flex min-w-0 items-center gap-1 @max-3xl/main:shrink-0 @max-md/main:[&>[data-slot=separator]]:hidden">
           <SidebarToggler />
           <FolderBreadcrumb />
         </div>
         <Search table={table} globalFilter={globalFilter} />
-        <div className="flex shrink-0 items-center justify-end gap-1 @2xl/main:gap-1.5 @max-md/main:[&>button]:px-2!">
+        <div className="library-tools flex shrink-0 items-center justify-end gap-1 @2xl/main:gap-1.5 @max-md/main:[&>button]:px-2!">
           <Button
             variant={selecting ? 'secondary' : 'outline'}
             size="icon"
+            data-selection-toggle=""
             aria-label="Select bookmarks"
             aria-pressed={selecting}
             title={selecting ? 'Exit selection' : 'Select bookmarks'}
@@ -490,6 +491,7 @@ const Table: React.FC = observer(() => {
           />
           {!selecting && (
             <Button
+              data-page-action=""
               aria-label="Add"
               title="Add bookmark"
               size="icon"
@@ -506,7 +508,8 @@ const Table: React.FC = observer(() => {
       <ActiveFilters />
 
       <div
-        className="relative h-full overflow-x-clip overflow-y-scroll"
+        data-library-scroll=""
+        className="relative min-h-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain"
         onPointerDown={currentRows.length ? marquee.start : undefined}
       >
         <div
@@ -516,7 +519,7 @@ const Table: React.FC = observer(() => {
           className="pointer-events-none absolute z-30 hidden rounded-sm border border-indigo-500 bg-indigo-500/15"
         />
         {currentRows.length > 0 ? (
-          <div className={`flex h-full flex-col justify-between gap-5 item-list--${layout}`}>
+          <div className={`flex min-h-full flex-col justify-between gap-5 item-list--${layout}`}>
             {layouts[layout]}
             <Pagination table={table} />
           </div>

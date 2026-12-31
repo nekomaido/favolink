@@ -18,7 +18,7 @@ export async function exportData(
   const items: Item[] = [];
   for (;;) {
     const page = await api<{ items: Item[]; total: number }>(
-      "bookmarks?sort=oldest&limit=100&offset=" + items.length,
+      "bookmarks?scope=all&sort=oldest&limit=100&offset=" + items.length,
     );
     items.push(...page.items);
     if (!page.items.length || items.length >= page.total) break;

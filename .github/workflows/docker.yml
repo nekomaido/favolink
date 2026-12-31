@@ -1,0 +1,43 @@
+name: Docker image
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: docker compose config --quiet
+      - run: npm run docker:test
+        env:
+          API_ONLY: '1'
+      - name: Publish the tested image to GitHub Container Registry
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag favolink:local-test "$image:$GITHUB_REF_NAME"
+          docker tag favolink:local-test "$image:latest"
+          docker push "$image:$GITHUB_REF_NAME"
+          docker push "$image:latest"

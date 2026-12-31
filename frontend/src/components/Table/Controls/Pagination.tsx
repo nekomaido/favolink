@@ -2,7 +2,7 @@ import type { Table } from '@tanstack/react-table';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { Button } from '../../ui/button.tsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select.tsx';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 interface DataTablePaginationProps<TData> {
   table: Table<TData>;
@@ -10,16 +10,15 @@ interface DataTablePaginationProps<TData> {
 
 export function Pagination<TData>({ table }: DataTablePaginationProps<TData>) {
   const pageIndex = table.getState().pagination.pageIndex;
+  const footer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: 'instant' });
-    });
+    footer.current?.closest('[data-library-scroll]')?.scrollTo({ top: 0, behavior: 'instant' });
   }, [pageIndex]);
 
   const rowCount = table.getRowCount();
 
   return (
-    <div data-pagination className="flex flex-col gap-5 p-4">
+    <div ref={footer} data-pagination className="flex flex-col gap-5 p-4">
       <div className="text-muted-foreground flex-1/5 text-center text-sm">
         {rowCount} item{rowCount !== 1 ? 's' : ''} total
       </div>
@@ -33,7 +32,7 @@ export function Pagination<TData>({ table }: DataTablePaginationProps<TData>) {
               table.setPageSize(newPageSize);
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Items per page">
               <SelectValue />
             </SelectTrigger>
             <SelectContent side="top">

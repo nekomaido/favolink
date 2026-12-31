@@ -115,6 +115,32 @@ async function usage(db: D1Database) {
     .prepare("SELECT count(*) count,coalesce(sum(size),0) bytes FROM cache")
     .first<{ count: number; bytes: number }>();
 }
+async function parseWorkerHtml(r: Response) {
+  let title = "",
+    firstImage = "";
+  const meta: Record<string, string> = Object.create(null);
+  await new HTMLRewriter()
+    .on("title", {
+      text(t) {
+        title += t.text;
+      },
+    })
+    .on("meta", {
+      element(e) {
+        const name = e.getAttribute("property") || e.getAttribute("name");
+        if (name)
+          meta[name.toLowerCase()] ||= e.getAttribute("content")?.trim() || "";
+      },
+    })
+    .on("img[src]", {
+      element(e) {
+        firstImage ||= e.getAttribute("src")?.trim() || "";
+      },
+    })
+    .transform(r)
+    .arrayBuffer();
+  return { title, firstImage, meta };
+}
 export function cacheRoutes() {
   app.post("/metadata", async (c) => {
     const url = web.parse((await c.req.json<{ url: string }>()).url);
@@ -124,30 +150,9 @@ export function cacheRoutes() {
         c.env,
         new URL(c.req.url).protocol === "http:",
       );
-      let title = "",
-        firstImage = "";
-      const meta: Record<string, string> = Object.create(null);
-      await new HTMLRewriter()
-        .on("title", {
-          text(t) {
-            title += t.text;
-          },
-        })
-        .on("meta", {
-          element(e) {
-            const name = e.getAttribute("property") || e.getAttribute("name");
-            if (name)
-              meta[name.toLowerCase()] ||=
-                e.getAttribute("content")?.trim() || "";
-          },
-        })
-        .on("img[src]", {
-          element(e) {
-            firstImage ||= e.getAttribute("src")?.trim() || "";
-          },
-        })
-        .transform(r)
-        .arrayBuffer();
+      const { title, firstImage, meta } = await (
+        c.env.NODE?.parseHtml ?? parseWorkerHtml
+      )(r);
       let image = "";
       for (const candidate of [
         meta["og:image"],

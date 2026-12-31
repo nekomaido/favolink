@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import * as React from 'react';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button.tsx';
-import { CheckCheck, FolderInput, ListX, RefreshCw, TagsIcon, Trash, X } from 'lucide-react';
+import { Archive, ArchiveRestore, CheckCheck, FolderInput, ListX, RefreshCw, TagsIcon, Trash, X } from 'lucide-react';
 import { StoreContext } from '@/store/storeContext.ts';
 import { Spinner } from '@/components/ui/spinner.tsx';
 import { DeleteDialog } from '@/components/Table/Controls/DeleteDialog.tsx';
@@ -37,7 +37,7 @@ export function PageSelectionButton({ table, inBar = false }: { table: Table<Ite
       <span className="hidden @2xl/main:inline">{label}</span>
     </ActionBarItem>
   ) : (
-    <Button {...props} variant="outline" className="w-9 px-0 @4xl/main:w-24">
+    <Button {...props} data-page-action="" variant="outline" className="w-9 px-0 @4xl/main:w-24">
       <Icon className="@4xl/main:hidden" />
       <span className="hidden @4xl/main:inline">{label}</span>
     </Button>
@@ -52,6 +52,9 @@ export const BulkActionControls = observer(({ table, onClose }: { table: Table<I
   const [dest, setDest] = React.useState<number | null>(null);
   const [moving, setMoving] = React.useState(false);
   const selectedRows = table.getFilteredSelectedRowModel().rows;
+  const restore = !!selectedRows[0]?.original.archived;
+  const ArchiveIcon = restore ? ArchiveRestore : Archive;
+  const archiveLabel = restore ? 'Restore' : 'Archive';
   const selectedRowsCount = selectedRows.length;
   const selectedItemIds = useMemo(() => selectedRows.map((row) => row.original.id), [selectedRows]);
 
@@ -151,6 +154,17 @@ export const BulkActionControls = observer(({ table, onClose }: { table: Table<I
           >
             {fetchInProgress ? <Spinner /> : <RefreshCw />}
             <span className="hidden @2xl/main:inline">Refetch</span>
+          </ActionBarItem>
+          <ActionBarItem
+            aria-label={archiveLabel + ' selected'}
+            title={archiveLabel}
+            onSelect={keepOpen}
+            onClick={async () => {
+              if (await store.archiveItems(selectedItemIds, restore)) onClose();
+            }}
+          >
+            <ArchiveIcon />
+            <span className="hidden @3xl/main:inline">{archiveLabel}</span>
           </ActionBarItem>
           <DeleteDialog onConfirm={deleteSelected} itemsCount={selectedRowsCount}>
             <ActionBarItem aria-label="Delete selected" title="Delete" disabled={deleteInProgress} onSelect={keepOpen}>

@@ -16,6 +16,13 @@ export const EditItemDialog = observer(() => {
     <Dialog onOpenChange={store.setIsItemModalOpen} modal={true} open={store.isItemModalOpen}>
       <DialogContent
         {...focusProps}
+        onOpenAutoFocus={(event) => {
+          focusProps.onOpenAutoFocus();
+          if (item && window.matchMedia('(pointer: coarse)').matches && event.target instanceof HTMLElement) {
+            event.preventDefault();
+            event.target.focus({ preventScroll: true });
+          }
+        }}
         aria-describedby={undefined}
         className="w-[100dvw] max-w-6xl rounded-none p-0 md:w-[95dvw] md:rounded-xl"
       >

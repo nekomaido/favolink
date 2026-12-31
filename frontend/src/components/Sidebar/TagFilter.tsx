@@ -114,7 +114,7 @@ export const ActiveFilters = observer(() => {
   const { tags, untagged, setTags, toggleTag } = useItemListState();
   if (!tags.length && !untagged) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
+    <div className="active-filters flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
       {tags.length > 1 && <span className="text-muted-foreground">Match any</span>}
       {(untagged ? [0] : tags).map((id) => (
         <button

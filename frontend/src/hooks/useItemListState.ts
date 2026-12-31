@@ -1,9 +1,10 @@
+import { ARCHIVED } from '../../../shared';
 import { useUrlState } from './useUrlState';
 
 export function useItemListState() {
   const { searchParams, setUrlState } = useUrlState();
   const value = Number(searchParams.get('folder'));
-  const folderId = value > 0 && Number.isSafeInteger(value) ? value : value === -1 ? -1 : 0;
+  const folderId = value >= ARCHIVED && Number.isSafeInteger(value) ? value : 0;
   const selected = searchParams.get('tags') || '';
   const untagged = selected === 'none';
   const tags = [

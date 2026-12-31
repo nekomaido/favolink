@@ -1,17 +1,29 @@
-import { credentials, bytes, derive, hash } from "./credentials";
+import { credentials, newPassword, bytes, derive, hash } from "./credentials";
 export { hash } from "./credentials";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
+const sessionSeconds = 30 * 24 * 60 * 60;
+const renewalIntervalMs = 60_000;
+
 export type Env = {
   Bindings: {
+    NODE?: {
+      origin?: string;
+      ip: string;
+      equal: (a: Uint8Array, b: Uint8Array) => boolean;
+      parseHtml: (response: Response) => Promise<{
+        title: string;
+        firstImage: string;
+        meta: Record<string, string>;
+      }>;
+    };
     AUTH_LIMIT: RateLimit;
     DB: D1Database;
     IMAGES: R2Bucket;
     TEST_FIXTURE?: string;
     PREVIEW_BRIDGE?: string;
   };
-  Variables: { username: string };
 };
 export const app = new Hono<Env>().basePath("/api/v1");
 app.onError((e, c) => {
@@ -38,6 +50,7 @@ app.use("*", async (c, next) => {
   c.header("Cache-Control", "private, no-store");
   c.header("X-Content-Type-Options", "nosniff");
   const url = new URL(c.req.url);
+  const originUrl = c.env.NODE?.origin ? new URL(c.env.NODE.origin) : url;
   // Only the clipper's one-click create request may come from this other
   // origin. It must still have an active owner session and both headers.
   const origin = c.req.header("Origin");
@@ -47,35 +60,40 @@ app.use("*", async (c, next) => {
     url.pathname === "/api/v1/bookmarks";
   if (
     c.req.method !== "GET" &&
-    ((!clipper && origin !== url.origin) ||
+    ((!clipper && origin !== originUrl.origin) ||
       c.req.header("X-Favolink") !== "1" ||
       !c.req.header("Content-Type")?.startsWith("application/json"))
   )
     return c.json({ error: "Origin denied" }, 403);
   const db = c.env.DB;
-  const token = await hash(getCookie(c, "session") || "");
+  const cookie = getCookie(c, "session") || "";
+  const token = await hash(cookie);
+  const now = Date.now();
+  const expires = now + sessionSeconds * 1000;
+  const issueCookie = (value: string) =>
+    setCookie(c, "session", value, {
+      path: "/",
+      httpOnly: true,
+      sameSite: "Strict",
+      secure: originUrl.protocol === "https:",
+      maxAge: sessionSeconds,
+    });
   const owner = await db
     .prepare(
-      "SELECT *,exists(select 1 from sessions where token=? and expires>?) active FROM owner",
+      "SELECT password,salt,(SELECT expires FROM sessions WHERE token=? AND expires>?) AS expires FROM owner",
     )
-    .bind(token, Date.now())
+    .bind(token, now)
     .first<{
-      username: string;
       password: string;
       salt: string;
-      active: number;
+      expires: number | null;
     }>();
   const path = url.pathname.slice("/api/v1".length);
   if (
-    url.protocol === "http:" &&
-    !["localhost", "127.0.0.1"].includes(url.hostname)
+    originUrl.protocol === "http:" &&
+    !["localhost", "127.0.0.1"].includes(originUrl.hostname)
   )
     return c.json({ error: "HTTPS required" }, 403);
-  if (path === "/auth/me")
-    return c.json({
-      setup: !owner,
-      username: owner?.active ? owner.username : null,
-    });
   if (c.req.method === "POST" && path === "/auth/logout") {
     await db.prepare("delete from sessions where token=?").bind(token).run();
     deleteCookie(c, "session", { path: "/" });
@@ -88,7 +106,7 @@ app.use("*", async (c, next) => {
     if (
       !(
         await c.env.AUTH_LIMIT.limit({
-          key: c.req.header("CF-Connecting-IP") || "local",
+          key: c.env.NODE?.ip || c.req.header("CF-Connecting-IP") || "local",
         })
       ).success
     )
@@ -97,16 +115,17 @@ app.use("*", async (c, next) => {
         429,
       );
     const input = await c.req.json<{ current?: string }>();
-    const { username, password } = credentials.parse(input);
+    const { password } = (
+      path === "/auth/login" ? credentials : newPassword
+    ).parse(input);
     const change = path === "/auth/change";
-    if (change && !owner?.active)
+    if (change && !owner?.expires)
       return c.json({ error: "Sign in first" }, 401);
     if (path === "/auth/setup") {
       if (owner) return c.json({ error: "Already initialized" }, 409);
     } else if (
       !owner ||
-      (!change && username !== owner.username) ||
-      !crypto.subtle.timingSafeEqual(
+      !(c.env.NODE?.equal ?? crypto.subtle.timingSafeEqual.bind(crypto.subtle))(
         bytes(owner.password),
         bytes(
           await derive(
@@ -116,7 +135,7 @@ app.use("*", async (c, next) => {
         ),
       )
     )
-      return c.json({ error: "Invalid credentials" }, 401);
+      return c.json({ error: "Incorrect password" }, 401);
     const operations = [];
     if (path !== "/auth/login") {
       const salt = crypto.randomUUID();
@@ -124,10 +143,10 @@ app.use("*", async (c, next) => {
         db
           .prepare(
             change
-              ? "UPDATE owner SET username=?,salt=?,password=? WHERE id=1"
-              : "INSERT INTO owner VALUES(1,?,?,?)",
+              ? "UPDATE owner SET salt=?,password=? WHERE id=1"
+              : "INSERT INTO owner(id,salt,password) VALUES(1,?,?)",
           )
-          .bind(username, salt, await derive(password, salt)),
+          .bind(salt, await derive(password, salt)),
       );
     }
     const session = crypto.randomUUID() + crypto.randomUUID();
@@ -139,19 +158,24 @@ app.use("*", async (c, next) => {
             .bind(Date.now(), token),
       db
         .prepare("insert into sessions values(?,?)")
-        .bind(await hash(session), Date.now() + 604800000),
+        .bind(await hash(session), expires),
     );
     await db.batch(operations);
-    setCookie(c, "session", session, {
-      path: "/",
-      httpOnly: true,
-      sameSite: "Strict",
-      secure: url.protocol === "https:",
-      maxAge: 604800,
-    });
-    return c.json({ username });
+    issueCookie(session);
+    return c.json({ authenticated: true });
   }
-  if (!owner?.active) return c.json({ error: "Sign in required" }, 401);
-  c.set("username", owner.username);
+  // Coalesce page-load and preview requests. Never recreate a revoked session.
+  if (owner?.expires && expires - owner.expires >= renewalIntervalMs) {
+    const renewed = await db
+      .prepare(
+        "UPDATE sessions SET expires=? WHERE token=? AND expires=? AND expires>?",
+      )
+      .bind(expires, token, owner.expires, Date.now())
+      .run();
+    if (renewed.meta.changes) issueCookie(cookie);
+  }
+  if (path === "/auth/me")
+    return c.json({ setup: !owner, authenticated: Boolean(owner?.expires) });
+  if (!owner?.expires) return c.json({ error: "Sign in required" }, 401);
   await next();
 });

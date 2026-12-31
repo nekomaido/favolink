@@ -50,13 +50,24 @@ export async function testClipper({ dir, base, api, user }) {
     await options.waitForFunction(
       () => !!document.querySelector("form")?.onsubmit,
     );
-    assert.equal(await options.locator(".fields p:visible, #manageKeys, #nativeKeys").count(), 0);
+    assert.equal(
+      await options
+        .locator(".fields p:visible, #manageKeys, #nativeKeys")
+        .count(),
+      0,
+    );
     await options.locator("#origin").fill("http://example.com");
     await options.getByRole("button", { name: "Save settings" }).click();
     await options.getByText(/HTTP is only supported/).waitFor();
     await options.locator("#origin").fill(base);
     await options.getByRole("button", { name: "Save settings" }).click();
     await options.getByText("Settings saved.").waitFor();
+    assert.equal(
+      await options
+        .getByRole("link", { name: "Sign in to Favolink" })
+        .getAttribute("href"),
+      base + "/login",
+    );
     const fixture = await context.newPage();
     const sample = base + "/sample?x=a%26b&ref=test#heading";
     await fixture.route("**/sample*", (route) =>
@@ -88,7 +99,8 @@ export async function testClipper({ dir, base, api, user }) {
       return popup;
     }
     const popup = await editor();
-    await popup.getByLabel("Username").fill(user.username);
+    await popup.getByLabel("Password", { exact: true }).waitFor();
+    assert.equal(await popup.getByLabel("Username").count(), 0);
     await popup.getByLabel("Password", { exact: true }).fill(user.password);
     await popup.getByRole("button", { name: "Sign in" }).click();
     await popup.getByText("Create Bookmark", { exact: true }).first().waitFor();
@@ -172,8 +184,7 @@ export async function testClipper({ dir, base, api, user }) {
       await options.locator("#folder").evaluate(controlStyle),
       fieldStyle,
     );
-    await options.getByRole("button", { name: "Save settings" }).click();
-    await options.getByText("Settings saved.").waitFor();
+    // Folders must be available as soon as one-click saving is enabled.
     await options
       .locator("#folder option")
       .filter({ hasText: "Design / Type" })
@@ -284,8 +295,45 @@ export async function testClipper({ dir, base, api, user }) {
     await api("bookmarks/bulk", { action: "delete", ids });
     await api("tags/" + animation.id, {}, 200, "DELETE");
     await context.clearCookies();
+    await options.reload();
+    await options
+      .getByText("Sign in with your Favolink password to load folders.")
+      .waitFor();
+    assert.equal(await options.locator("#folder").isDisabled(), true);
+    await worker.evaluate(() => {
+      const original = globalThis.fetch;
+      globalThis.attemptedWrites = 0;
+      globalThis.fetch = (...args) => {
+        if (args[1]?.method === "POST") globalThis.attemptedWrites++;
+        return original(...args);
+      };
+    });
     const signedOut = await editor();
-    await signedOut.getByText("Sign in to your account").waitFor();
+    await signedOut.getByText("Sign in to Favolink").waitFor();
+    assert.equal(await worker.evaluate(() => globalThis.attemptedWrites), 0);
+    await signedOut.getByLabel("Password", { exact: true }).fill(user.password);
+    await signedOut.getByRole("button", { name: "Sign in" }).click();
+    await signedOut.getByLabel("URL", { exact: true }).waitFor();
+    assert.equal(
+      await signedOut.getByLabel("URL", { exact: true }).inputValue(),
+      other,
+    );
+    await signedOut.close();
+    await options.bringToFront();
+    await options.locator("#destination").hover();
+    await options.getByRole("link", { name: "Open Favolink" }).waitFor();
+    assert.equal(
+      await options.locator("#folder").inputValue(),
+      String(design.id),
+    );
+    assert.equal(
+      await options
+        .evaluate(async () =>
+          JSON.stringify(await chrome.storage.local.get(null)),
+        )
+        .then((s) => s.includes(user.password)),
+      false,
+    );
     console.log(
       "Clipper quick save, duplicates, forced review and signed-out fallback passed",
     );

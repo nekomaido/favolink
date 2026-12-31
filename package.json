@@ -1,6 +1,6 @@
 {
   "name": "favolink",
-  "version": "2.0.0",
+  "version": "1.0.1",
   "description": "Favolink is a private bookmark manager with folders and tags, full-text search and cached previews.",
   "scripts": {
     "reset-auth": "node scripts/reset-auth.mjs",
@@ -13,7 +13,9 @@
     "deploy": "wrangler d1 execute DB --remote --file=./schema.sql --yes && wrangler deploy",
     "init": "wrangler d1 execute favolink --local --persist-to .wrangler/library --file schema.sql",
     "dev": "npm run init && npm run build && node local-dev.mjs --persist-to .wrangler/library --port 8787",
-    "test": "npm run check && vite build --outDir dist-test && node tests/local.mjs"
+    "test": "npm run check && vite build --outDir dist-test && node tests/local.mjs",
+    "docker:test": "docker build -t favolink:local-test . && node tests/local.mjs --docker",
+    "build:node": "esbuild server/node/main.mjs server/node/reset.mjs --platform=node --target=node24 --bundle --format=esm --outdir=dist-node --out-extension:.js=.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "author": "nekomaido",
   "license": "MIT",
@@ -61,6 +63,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261227.1",
+    "@hono/node-server": "^2.2.0",
     "@inquirer/prompts": "^8.8.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/chrome": "^0.3.10",
@@ -68,6 +71,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "esbuild": "^0.28.2",
+    "htmlparser2": "^12.0.0",
     "ipaddr.js": "^2.5.0",
     "jsonc-parser": "^3.3.1",
     "playwright-core": "^1.66.1",

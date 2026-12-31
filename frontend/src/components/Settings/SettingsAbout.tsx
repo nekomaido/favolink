@@ -13,7 +13,7 @@ export const SettingsAbout = () => {
           </a>
         </div>
       </div>
-      <p className="text-muted-foreground text-center text-xs">MIT License · Original software © 2025 Denis Dvali</p>
+      <p className="text-muted-foreground text-center text-xs">MIT License</p>
     </div>
   );
 };

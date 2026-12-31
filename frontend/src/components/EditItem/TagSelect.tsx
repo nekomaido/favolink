@@ -73,10 +73,11 @@ export const TagSelect = observer(
                 aria-expanded={open}
                 aria-activedescendant={open ? listId + '-' + highlight : undefined}
                 className={
-                  value.length && !query
-                    ? 'border-muted-foreground/60 h-6.5 w-20 flex-none rounded-full border border-dotted px-2 text-center text-xs focus:flex-1 focus:text-left'
+                  value.length
+                    ? 'border-muted-foreground/60 h-6.5 min-w-20 max-w-full flex-none field-sizing-content rounded-full border border-dotted px-2 text-xs placeholder:text-center max-md:min-w-24'
                     : 'min-w-24'
                 }
+                size={value.length ? 1 : undefined}
                 placeholder={value.length ? '+ Add tag' : 'Type to search or create tags...'}
                 value={query}
                 maxLength={100}

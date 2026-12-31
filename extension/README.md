@@ -1,6 +1,12 @@
 # Favolink Clipper
 
-Chrome Manifest V3 extension for this Favolink project. The default toolbar action opens the Favolink editor. It uses the theme and account from your Favolink browser session.
+Favolink Clipper saves the current page to your library. It uses your Favolink session in the same Chrome profile.
+
+## Sign in
+
+Open Clipper's options, enter your Favolink address and click **Save settings**. Select **Sign in to Favolink** and enter your password on your Favolink site. Clipper never stores your password. If you're already signed in, you can start saving links right away.
+
+If your session expires, Clipper opens the sign-in screen. After signing in, review the draft and click **Save**. One-click saving resumes on your next capture.
 
 ## Install from GitHub
 
@@ -18,7 +24,7 @@ npm run dev
 
 1. Open `chrome://extensions` and enable **Developer mode**.
 2. Select **Load unpacked** and choose the generated **extension/dist** directory.
-3. In the extension options, enter the address you use for Favolink, such as `http://127.0.0.1:8787`. Use HTTPS for remote instances. Save the settings and open Favolink to sign in.
+3. [Sign in](#sign-in) using your local address, such as `http://127.0.0.1:8787`, or the HTTPS address of your remote library.
 4. Pin Favolink Clipper in Chrome's Extensions menu. Open an ordinary web page and click the pin's toolbar icon. Review the title, URL, description, image, folder, tags and notes, then select **Save**.
 
 The current app and extension should be built together.
@@ -29,7 +35,7 @@ Open **Favolink Clipper → Options → Keyboard shortcuts**. Click **Record** n
 
 These shortcuts run on ordinary HTTP and HTTPS pages with focus outside editable fields. They require optional access to those pages. Chrome or the operating system can intercept reserved keys. Clearing both shortcuts disables the page listener and requests removal of broad site access.
 
-The editor remembers your last folder on this site. Use the folder button to create a new folder. After enabling one-click saves, save settings once to load available folders, choose your default folder and save again. A deleted destination opens the editor for review.
+The editor remembers your last folder on this site. To set a default folder for one-click saves, enable **Save in one click**, allow site access, choose a folder and click **Save settings**. A deleted destination opens the editor for review.
 
 Enable **Save in one click** to skip the editor. Accept Chrome's optional permission for the Favolink host. The check mark means Favolink confirmed the save. Duplicates, sign-in requirements and failed requests open the editor. If Chrome blocks session cookies for the request, use the editor. Chrome internal pages cannot be saved.
 

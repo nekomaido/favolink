@@ -13,34 +13,72 @@ const field = document.querySelector<HTMLInputElement>("#origin")!;
 const quick = document.querySelector<HTMLInputElement>("#quick")!;
 const status = document.querySelector("output")!;
 const open = document.querySelector<HTMLAnchorElement>("#open")!;
-const previous = await settings();
+let previous = await settings();
 field.value = previous.origin;
 quick.checked = previous.quick;
-open.href = previous.origin;
+const openLabel = open.querySelector("span")!;
+function showSite(origin: string, authenticated = false) {
+  open.href = authenticated ? origin : origin + "/login";
+  openLabel.textContent = authenticated
+    ? "Open Favolink"
+    : "Sign in to Favolink";
+  open.hidden = false;
+}
+showSite(previous.origin);
 const folder = document.querySelector<HTMLSelectElement>("#folder")!;
 const section = document.querySelector<HTMLElement>("#destination")!;
 const hint = document.querySelector<HTMLElement>("#hint")!;
 section.hidden = !quick.checked;
 let loaded = "";
-async function loadFolders(origin: string, selected: number | null) {
-  if (
-    !quick.checked ||
-    !(await chrome.permissions.contains({ origins: [hostPattern(origin)] }))
-  )
-    return;
+let retryOnFocus: string | null = null;
+let request = 0;
+function unavailable(message: string) {
+  loaded = "";
+  folder.disabled = true;
+  folder.replaceChildren(new Option("Unorganized", ""));
+  hint.textContent = message;
+}
+async function loadFolders(
+  origin: string,
+  selected: number | null,
+  ask = false,
+) {
+  const current = ++request;
+  if (!quick.checked) return;
+  retryOnFocus = null;
+  unavailable("Loading folders…");
   try {
+    const access = { origins: [hostPattern(origin)] };
+    const granted = ask
+      ? await chrome.permissions.request(access)
+      : await chrome.permissions.contains(access);
+    if (current !== request) return;
+    if (!granted) {
+      unavailable("Save settings and allow site access to load folders.");
+      return;
+    }
     const response = await fetch(origin + "/api/v1/folders", {
       credentials: "include",
+      cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
+    if (current !== request) return;
+    if (response.status === 401) {
+      retryOnFocus = origin;
+      showSite(origin);
+      unavailable("Sign in with your Favolink password to load folders.");
+      return;
+    }
     if (!response.ok) throw Error();
     const rows = (await response.json()) as {
       id: number;
       title: string;
       parent: number | null;
     }[];
-    if (validateOrigin(field.value) !== origin) return;
+    if (current !== request || validateOrigin(field.value) !== origin) return;
+    showSite(origin, true);
+    folder.disabled = false;
     folder.replaceChildren(new Option("Unorganized", ""));
     const walk = (parent: number | null, path: string) => {
       for (const f of rows.filter((r) => r.parent === parent)) {
@@ -51,22 +89,55 @@ async function loadFolders(origin: string, selected: number | null) {
     walk(null, "");
     loaded = origin;
     folder.value = rows.some((f) => f.id === selected) ? String(selected) : "";
-    hint.textContent = "";
+    hint.textContent = rows.length ? "" : "This library has no folders yet.";
   } catch {
-    hint.textContent =
-      "Sign in to Favolink, then reopen these settings to load folders.";
+    if (current !== request) return;
+    unavailable(
+      "Could not load folders. Check your Favolink address and save again.",
+    );
   }
 }
 void loadFolders(previous.origin, previous.folder);
+function refreshAfterLogin() {
+  if (document.hidden || !retryOnFocus || !quick.checked) return;
+  void loadFolders(
+    retryOnFocus,
+    retryOnFocus === previous.origin ? previous.folder : null,
+  );
+}
+window.addEventListener("focus", refreshAfterLogin);
+document.addEventListener("visibilitychange", refreshAfterLogin);
+section.addEventListener("pointerenter", refreshAfterLogin);
 field.oninput = () => {
-  loaded = "";
-  folder.replaceChildren(new Option("Unorganized", ""));
-  hint.textContent = "";
+  request++;
+  retryOnFocus = null;
+  open.hidden = true;
+  unavailable("Save settings to load folders from this address.");
+};
+quick.onchange = () => {
+  if (!quick.checked) {
+    request++;
+    retryOnFocus = null;
+    return;
+  }
+  try {
+    const origin = validateOrigin(field.value);
+    const selected =
+      loaded === origin
+        ? Number(folder.value) || null
+        : previous.origin === origin
+          ? previous.folder
+          : null;
+    void loadFolders(origin, selected, true);
+  } catch {
+    unavailable(
+      "Enter your Favolink address and save settings to load folders.",
+    );
+  }
 };
 form.oninput = () => {
   section.hidden = !quick.checked;
   status.textContent = "";
-  open.hidden = true;
 };
 form.onsubmit = async (e) => {
   e.preventDefault();
@@ -82,19 +153,15 @@ form.onsubmit = async (e) => {
         : origin === old.origin
           ? old.folder
           : null;
-    await chrome.storage.local.set({
-      origin,
-      quick: quick.checked,
-      folder: destination,
-    });
-    if (quick.checked && loaded !== origin)
-      void loadFolders(origin, destination);
+    const saved = { origin, quick: quick.checked, folder: destination };
+    await chrome.storage.local.set(saved);
+    previous = saved;
     const prior = hostPattern(old.origin);
     if (!shortcuts && old.quick && (!quick.checked || prior !== pattern))
       await chrome.permissions.remove({ origins: [prior] });
     field.value = origin;
-    open.href = origin;
-    open.hidden = false;
+    showSite(origin, loaded === origin);
+    if (quick.checked) void loadFolders(origin, destination);
     status.textContent = "Settings saved.";
   } catch (e) {
     status.setAttribute("data-error", "");

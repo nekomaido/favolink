@@ -7,12 +7,15 @@ import {
 } from '@/components/ui/context-menu';
 import { useContext, useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
+import { ContextMenu as Menu } from 'radix-ui';
+import { ARCHIVED, folderColors } from '../../../../shared';
+import { ColorSwatch } from '@/components/ui/color-swatch';
 import {
+  Check,
+  Archive,
   Library,
   CornerLeftUp,
   Inbox,
-  Folder,
-  FolderOpen,
   Plus,
   Settings2,
   ChevronRight,
@@ -34,8 +37,12 @@ import { useItemListState } from '@/hooks/useItemListState';
 import { StoreContext } from '@/store/storeContext';
 import { FolderDialog, type FolderAction } from '../FolderPicker';
 import { EditableName } from '../EditableName';
+import { FolderIcon } from '../FolderIcon';
+import { FolderIconMenu } from './FolderIconMenu';
 import { useDndMonitor } from '@dnd-kit/core';
 import { FolderRow, useDestination, type DragSource } from '../LibraryDrag';
+
+const palette = { Default: null, ...folderColors };
 
 export const Folders = observer(() => {
   const store = useContext(StoreContext);
@@ -56,8 +63,7 @@ export const Folders = observer(() => {
     selectFolder(saved.id);
     setEditing(saved.id);
   };
-  const rows = store.folders;
-  const byId = new Map(rows.map((f) => [f.id, f]));
+  const byId = store.folderById;
   const parent = byId.get(folder)?.parent;
   useEffect(() => {
     const ancestors = new Set<number>();
@@ -67,7 +73,7 @@ export const Folders = observer(() => {
       id = byId.get(id)?.parent;
     }
     setCollapsed((prev) => prev.filter((n) => !ancestors.has(n)));
-  }, [folder, parent, store.folders]);
+  }, [folder, parent, byId]);
   const open = (id: number) => {
     selectFolder(id);
     if (isMobile) toggleSidebar();
@@ -77,6 +83,7 @@ export const Folders = observer(() => {
   const showRootTarget = source?.kind === 'folder' && !!source.parent;
   const all = useDestination(0);
   const unorganized = useDestination(-1);
+  const archived = useDestination(ARCHIVED);
   const root = useDestination(0, true);
   const expand = (id: number) => setCollapsed((prev) => prev.filter((n) => n !== id));
   const clearDrag = () => {
@@ -93,10 +100,9 @@ export const Folders = observer(() => {
       const drag = active.data.current as DragSource;
       const id = over.data.current.folder;
       if (drag.kind === 'bookmarks') {
-        await store.moveItems(
-          drag.items.map((item) => item.id),
-          id === -1 ? null : id
-        );
+        const ids = drag.items.map((item) => item.id);
+        if (id === ARCHIVED || id === 0) await store.archiveItems(ids, id === 0);
+        else await store.moveItems(ids, id === -1 ? null : id);
       } else {
         const dragged = byId.get(drag.id);
         if (!dragged) return;
@@ -118,7 +124,6 @@ export const Folders = observer(() => {
     (store.folderChildren.get(parent) ?? []).map((f) => {
       const kids = store.folderChildren.has(f.id);
       const expanded = !collapsed.includes(f.id);
-      const Icon = folder === f.id || (kids && expanded) ? FolderOpen : Folder;
       return (
         <Collapsible
           key={f.id}
@@ -157,7 +162,7 @@ export const Folders = observer(() => {
                   })}
                   icon={
                     <span data-folder-handle>
-                      <Icon className="text-muted-foreground size-4 shrink-0" />
+                      <FolderIcon folder={f} />
                     </span>
                   }
                   count={pref.displayFolderItemCounts && count(store.counts.byFolder[f.id] ?? 0)}
@@ -169,6 +174,32 @@ export const Folders = observer(() => {
                 if (document.activeElement?.matches('[data-slot=editable-input]')) event.preventDefault();
               }}
             >
+              <FolderIconMenu folder={f} />
+              <Menu.RadioGroup aria-label="Folder color" value={f.color ?? 'default'} className="flex px-1 py-0.5">
+                {Object.entries(palette).map(([name, color]) => (
+                  <Menu.RadioItem
+                    key={name}
+                    value={color ?? 'default'}
+                    aria-label={name}
+                    title={name}
+                    className="group flex size-6 cursor-pointer items-center justify-center outline-none"
+                    onSelect={() => {
+                      if (color !== (f.color ?? null)) void store.setFolderStyle(f.id, 'color', color);
+                    }}
+                  >
+                    <ColorSwatch
+                      aria-hidden
+                      color={color ?? '#bcbcbc'}
+                      className="group-focus:ring-ring group-focus:ring-1 group-focus:ring-offset-1 ring-offset-popover"
+                    >
+                      <Menu.ItemIndicator>
+                        <Check className="size-3 text-black" strokeWidth={3} />
+                      </Menu.ItemIndicator>
+                    </ColorSwatch>
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioGroup>
+              <ContextMenuSeparator />
               <ContextMenuItem disabled={creating} onSelect={() => create(f.id)}>
                 <FolderPlus />
                 New subfolder
@@ -218,6 +249,11 @@ export const Folders = observer(() => {
         <Inbox className="size-4" />
         <span>Unorganized</span>
         {count(store.counts.unorganized)}
+      </button>
+      <button className={style} aria-current={folder === ARCHIVED ? 'page' : undefined} onClick={() => open(ARCHIVED)} {...archived}>
+        <Archive className="size-4" />
+        <span>Archived</span>
+        {count(store.counts.archived)}
       </button>
       <div className="text-muted-foreground mt-4 flex items-center gap-0.5 border-t pt-3 pl-2">
         <h2 className="mr-auto text-xs font-semibold tracking-wide uppercase">Folders</h2>

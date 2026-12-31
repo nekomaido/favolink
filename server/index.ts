@@ -3,7 +3,17 @@ import { drizzle } from "drizzle-orm/d1";
 import { sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
 import { eq } from "drizzle-orm";
 import { app } from "./auth";
-import { bookmark, web, id, tag, folder, type Item } from "../shared";
+import {
+  ARCHIVED,
+  bookmark,
+  web,
+  id,
+  tag,
+  folder,
+  folderColor,
+  folderIcon,
+  type Item,
+} from "../shared";
 import { cacheRoutes, forget } from "./media";
 cacheRoutes();
 const tags = sqliteTable("tags", {
@@ -45,26 +55,78 @@ app.delete("/tags/:id", async (c) => {
     .where(eq(tags.id, id.parse(+c.req.param("id"))));
   return c.json({ ok: true });
 });
-app.get("/folders", async (c) =>
-  c.json(await drizzle(c.env.DB).select().from(folders).orderBy(folders.title)),
-);
-app.post("/folders", async (c) => {
-  const data = folder.parse(await c.req.json());
-  const [row] = await drizzle(c.env.DB)
-    .insert(folders)
-    .values(data)
-    .returning();
-  return c.json(row, 201);
+app.get("/folders", async (c) => {
+  const rows = await c.env.DB.prepare(
+    "SELECT id,title,parent,color,icon FROM folders " +
+      "LEFT JOIN folder_colors ON folder_colors.folder_id=id " +
+      "LEFT JOIN folder_icons ON folder_icons.folder_id=id ORDER BY title",
+  ).all();
+  return c.json(rows.results);
 });
+app.post("/folders", async (c) => {
+  const { title, parent, color, icon } = folder.parse(await c.req.json());
+  const db = c.env.DB;
+  const statements = [
+    db
+      .prepare(
+        "INSERT INTO folders(title,parent) VALUES(?,?) RETURNING id,title,parent",
+      )
+      .bind(title, parent),
+  ];
+  for (const field of ["color", "icon"] as const) {
+    const value = field === "color" ? color : icon;
+    if (!value) continue;
+    // The unique sibling name identifies the new folder within this transaction.
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO folder_${field}s(folder_id,${field}) SELECT id,? FROM folders WHERE title=? AND parent IS ?`,
+        )
+        .bind(value, title, parent),
+    );
+  }
+  const [created] = await db.batch<{
+    id: number;
+    title: string;
+    parent: number | null;
+  }>(statements);
+  return c.json({ ...created.results[0], color, icon }, 201);
+});
+for (const field of ["color", "icon"] as const) {
+  const schema = field === "color" ? folderColor : folderIcon.nullable();
+  app.patch(`/folders/:id/${field}`, async (c) => {
+    const key = id.parse(+c.req.param("id"));
+    const value = z.object({ [field]: schema }).parse(await c.req.json())[
+      field
+    ];
+    const db = c.env.DB;
+    if (value === null) {
+      await db
+        .prepare(`DELETE FROM folder_${field}s WHERE folder_id=?`)
+        .bind(key)
+        .run();
+    } else {
+      await db
+        .prepare(
+          `INSERT OR REPLACE INTO folder_${field}s(folder_id,${field}) VALUES(?,?)`,
+        )
+        .bind(key, value)
+        .run();
+    }
+    return c.json({ [field]: value });
+  });
+}
 app.patch("/folders/:id", async (c) => {
   const key = id.parse(+c.req.param("id"));
   const data = folder.parse(await c.req.json());
   // Check the proposed parent and move in the same statement.
   const row = await c.env.DB.prepare(
     "WITH RECURSIVE subtree(id) AS (SELECT ? UNION SELECT folders.id FROM folders JOIN subtree ON folders.parent=subtree.id) " +
-      "UPDATE folders SET title=?,parent=? WHERE id=? AND (? IS NULL OR ? NOT IN subtree) RETURNING id,title,parent",
+      "UPDATE folders SET title=?,parent=? WHERE id=? AND (? IS NULL OR ? NOT IN subtree) " +
+      "RETURNING id,title,parent,(SELECT color FROM folder_colors WHERE folder_id=?) AS color," +
+      "(SELECT icon FROM folder_icons WHERE folder_id=?) AS icon",
   )
-    .bind(key, data.title, data.parent, key, data.parent, data.parent)
+    .bind(key, data.title, data.parent, key, data.parent, data.parent, key, key)
     .first();
   return row
     ? c.json(row)
@@ -80,24 +142,30 @@ app.get("/counts", async (c) => {
   const db = c.env.DB;
   const [all, labels, folderCounts] = await db.batch<{
     total: number;
+    archived: number;
     unorganized: number;
     untagged: number;
     id: number;
   }>([
     db.prepare(
-      "SELECT count(*) total,count(*) FILTER(WHERE folder IS NULL) unorganized,count(*) FILTER(WHERE NOT EXISTS(SELECT 1 FROM links WHERE bookmark=bookmarks.id)) untagged FROM bookmarks",
+      "SELECT (SELECT count(*) FROM archived) archived,count(*) total,count(*) FILTER(WHERE folder IS NULL) unorganized,count(*) FILTER(WHERE NOT EXISTS(SELECT 1 FROM links WHERE bookmark=bookmarks.id)) untagged FROM bookmarks WHERE id NOT IN (SELECT bookmark FROM archived)",
     ),
-    db.prepare("SELECT tag id,count(*) total FROM links GROUP BY tag"),
     db.prepare(
-      "SELECT folder id,count(*) total FROM bookmarks WHERE folder IS NOT NULL GROUP BY folder",
+      "SELECT tag id,count(*) total FROM links WHERE bookmark NOT IN (SELECT bookmark FROM archived) GROUP BY tag",
+    ),
+    db.prepare(
+      "SELECT folder id,count(*) total FROM bookmarks WHERE folder IS NOT NULL AND id NOT IN (SELECT bookmark FROM archived) GROUP BY folder",
     ),
   ]);
   return c.json({
     all: all.results[0].total,
+    archived: all.results[0].archived,
     unorganized: all.results[0].unorganized,
     untagged: all.results[0].untagged,
     byTag: Object.fromEntries(labels.results.map((r) => [r.id, r.total])),
-    byFolder: Object.fromEntries(folderCounts.results.map((r) => [r.id, r.total])),
+    byFolder: Object.fromEntries(
+      folderCounts.results.map((r) => [r.id, r.total]),
+    ),
   });
 });
 app.post("/related", async (c) => {
@@ -130,11 +198,12 @@ const sorts = {
   url: "url,id",
 };
 app.get("/bookmarks", async (c) => {
-  const { q, folder, tags, sort, limit, offset, deep } = z
+  const { q, folder, tags, sort, limit, offset, deep, scope } = z
     .object({
       q: z.string().max(250).default(""),
       tags: z.string().max(850).default(""),
-      folder: z.coerce.number().int().min(-1).default(0),
+      folder: z.coerce.number().int().min(ARCHIVED).default(0),
+      scope: z.enum(["active", "all"]).default("active"),
       sort: z
         .enum(
           Object.keys(sorts) as [keyof typeof sorts, ...(keyof typeof sorts)[]],
@@ -152,6 +221,9 @@ app.get("/bookmarks", async (c) => {
     where.push("id=?");
     args.push(id.parse(Number(key)));
   }
+  if (folder === ARCHIVED) where.push("id IN (SELECT bookmark FROM archived)");
+  else if (!key && scope !== "all")
+    where.push("id NOT IN (SELECT bookmark FROM archived)");
   const words = q.match(/[\p{L}\p{N}]+/gu);
   if (words) {
     where.push("id IN (SELECT rowid FROM search WHERE search MATCH ?)");
@@ -184,7 +256,7 @@ app.get("/bookmarks", async (c) => {
     db.prepare("SELECT count(*) total" + clause).bind(...args),
     db
       .prepare(
-        "SELECT b.*,(SELECT json_group_array(tag) FROM links WHERE bookmark=b.id) tags" +
+        "SELECT b.*,b.id IN (SELECT bookmark FROM archived) archived,(SELECT json_group_array(tag) FROM links WHERE bookmark=b.id) tags" +
           clause +
           " ORDER BY " +
           sorts[sort] +
@@ -196,6 +268,7 @@ app.get("/bookmarks", async (c) => {
     total: count.results[0].total,
     items: rows.results.map((r) => ({
       ...r,
+      archived: Boolean(r.archived),
       tags: JSON.parse(String(r.tags)),
     })),
   });
@@ -219,6 +292,12 @@ function statements(db: D1Database, b: z.infer<typeof bookmark>, key?: number) {
           )
           .bind(...values, now),
       ];
+  if (!key && b.archived)
+    ops.push(
+      db
+        .prepare("INSERT INTO archived SELECT id FROM bookmarks WHERE url=?")
+        .bind(b.url),
+    );
   if (b.tags.length)
     ops.push(
       db
@@ -251,20 +330,36 @@ app.post("/bookmarks/bulk", async (c) => {
   const { ids, action, tag, folder } = z
     .object({
       ids: z.array(id).min(1).max(100),
-      action: z.enum(["delete", "add", "remove", "move"]),
+      action: z.enum(["delete", "add", "remove", "move", "archive", "restore"]),
       tag: id.optional(),
       folder: id.nullable().optional(),
     })
     .parse(await c.req.json());
   const db = c.env.DB,
     params = JSON.stringify(ids);
-  if (action === "move") {
+  const restore = db
+    .prepare(
+      "DELETE FROM archived WHERE bookmark IN (SELECT value FROM json_each(?))",
+    )
+    .bind(params);
+  if (action === "archive") {
     await db
       .prepare(
-        "UPDATE bookmarks SET folder=?,updated=? WHERE id IN (SELECT value FROM json_each(?))",
+        "INSERT OR IGNORE INTO archived SELECT id FROM bookmarks WHERE id IN (SELECT value FROM json_each(?))",
       )
-      .bind(id.nullable().parse(folder), Date.now(), params)
+      .bind(params)
       .run();
+  } else if (action === "restore") {
+    await restore.run();
+  } else if (action === "move") {
+    await db.batch([
+      db
+        .prepare(
+          "UPDATE bookmarks SET folder=?,updated=? WHERE id IN (SELECT value FROM json_each(?))",
+        )
+        .bind(id.nullable().parse(folder), Date.now(), params),
+      restore,
+    ]);
   } else if (action === "delete") {
     const rows = await db
       .prepare(

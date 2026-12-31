@@ -1,8 +1,12 @@
 import { z } from "zod";
-export const credentials = z.object({
-  username: z.string().trim().min(1).max(64),
-  password: z.string().min(12).max(256),
-});
+export const passwordSchema = z.string().min(12).max(256);
+export const credentials = z.object({ password: passwordSchema });
+export const newPassword = credentials
+  .extend({ confirm_password: z.string() })
+  .refine((data) => data.password === data.confirm_password, {
+    message: "Passwords do not match.",
+    path: ["confirm_password"],
+  });
 export const bytes = (s: string) => new TextEncoder().encode(s);
 const hex = (b: ArrayBuffer) =>
   Array.from(new Uint8Array(b), (v) => v.toString(16).padStart(2, "0")).join(

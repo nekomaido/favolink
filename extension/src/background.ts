@@ -70,12 +70,31 @@ async function capture(tab: chrome.tabs.Tab, review = false) {
       description: (page?.description || "").slice(0, 4000),
       image: page?.image || "",
     };
+    const editor = () =>
+      chrome.windows.create({
+        type: "popup",
+        width: 700,
+        height: 800,
+        focused: true,
+        // The site handles password entry and resumes this draft after login.
+        url:
+          origin + "/create-item#clip=" + new URLSearchParams(data).toString(),
+      });
     if (
       quick &&
       !review &&
       (await chrome.permissions.contains({ origins: [hostPattern(origin)] }))
     ) {
       try {
+        const session = await fetch(origin + "/api/v1/auth/me", {
+          credentials: "include",
+          redirect: "error",
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!session.ok || (await session.json()).authenticated !== true) {
+          return await editor();
+        }
         const r = await fetch(origin + "/api/v1/bookmarks", {
           method: "POST",
           credentials: "include",
@@ -92,16 +111,7 @@ async function capture(tab: chrome.tabs.Tab, review = false) {
         /* Recover in the editor without automatically retrying the write. */
       }
     }
-    // Fragments keep page details out of the initial request and HTTP access logs.
-    const editor =
-      origin + "/create-item#clip=" + new URLSearchParams(data).toString();
-    await chrome.windows.create({
-      type: "popup",
-      width: 700,
-      height: 800,
-      focused: true,
-      url: editor,
-    });
+    await editor();
   } catch {
     await badge(
       tabId,
