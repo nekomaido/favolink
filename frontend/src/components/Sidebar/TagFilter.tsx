@@ -7,7 +7,7 @@ import {
 } from '@/components/ui/context-menu';
 import { useState, useContext } from 'react';
 import { observer } from 'mobx-react-lite';
-import { X, Check, Pencil, Trash2, Tag, Plus } from 'lucide-react';
+import { Pencil, Trash2, Tag, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EditableName } from '../EditableName';
@@ -52,7 +52,7 @@ export const TagFilter = observer(() => {
       </div>
       <div className="flex min-h-0 flex-wrap items-center gap-1.5 overflow-y-auto overscroll-contain px-1.5 py-1 text-sm">
         <button className={itemClass} aria-pressed={untagged} onClick={() => setTags(untagged ? [] : 'none')}>
-          {untagged ? <Check className="size-3" /> : <Tag className="size-3" />}
+          <Tag className="size-3" />
           Untagged<span className="tabular-nums opacity-65">{store.counts.untagged}</span>
         </button>
         {store.tagsArray.map((t) => (
@@ -69,7 +69,7 @@ export const TagFilter = observer(() => {
                 pressed={tags.includes(t.id)}
                 disabled={tags.length >= 50 && !tags.includes(t.id)}
                 className={itemClass}
-                icon={tags.includes(t.id) && <Check className="size-3 shrink-0" />}
+                icon={null}
                 count={<span className="tabular-nums opacity-65">{store.counts.byTag[t.id] ?? 0}</span>}
               />
             </ContextMenuTrigger>
@@ -106,29 +106,5 @@ export const TagFilter = observer(() => {
         />
       )}
     </section>
-  );
-});
-
-export const ActiveFilters = observer(() => {
-  const store = useContext(StoreContext);
-  const { tags, untagged, setTags, toggleTag } = useItemListState();
-  if (!tags.length && !untagged) return null;
-  return (
-    <div className="active-filters flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
-      {tags.length > 1 && <span className="text-muted-foreground">Match any</span>}
-      {(untagged ? [0] : tags).map((id) => (
-        <button
-          key={id}
-          onClick={() => (id ? toggleTag(id) : setTags([]))}
-          className="bg-muted inline-flex min-w-0 items-center gap-2 rounded-full px-2.5 py-1"
-        >
-          <span className="truncate">{id ? '#' + (store.tags[id]?.title ?? 'Unknown tag') : 'Untagged'}</span>
-          <X className="size-3 shrink-0" />
-        </button>
-      ))}
-      <button className="text-muted-foreground hover:text-foreground ml-auto" onClick={() => setTags([])}>
-        Clear filters
-      </button>
-    </div>
   );
 });

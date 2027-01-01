@@ -8,10 +8,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx';
 import { Button } from '@/components/ui/button.tsx';
-import { Archive, ArchiveRestore, EllipsisVertical } from 'lucide-react';
+import { Archive, ArchiveRestore, EllipsisVertical, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { DeleteDialog } from '@/components/Table/Controls/DeleteDialog.tsx';
 
 export const ItemsActions = ({ row }) => {
+  const [deleting, setDeleting] = React.useState(false);
   const itemID = row.original.id;
   const restore = !!row.original.archived;
   const ArchiveIcon = restore ? ArchiveRestore : Archive;
@@ -40,25 +41,28 @@ export const ItemsActions = ({ row }) => {
     <div className="flex gap-1">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" className="onhover-visible !pr-1.5 !pl-1.5">
+          <Button variant="ghost" size="icon-sm" className="onhover-visible">
             <EllipsisVertical />
             <span className="sr-only">Open menu</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-40">
-          <DropdownMenuItem onClick={handleEdit}>Edit bookmark</DropdownMenuItem>
-          <DropdownMenuItem onClick={handleRefetch}>Refetch metadata</DropdownMenuItem>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem onSelect={handleEdit}>
+            <Pencil /> Edit bookmark
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={handleRefetch}>
+            <RefreshCw /> Refetch metadata
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => void store.archiveItems([itemID], restore)}>
             <ArchiveIcon /> {restore ? 'Restore' : 'Archive'}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DeleteDialog onConfirm={handleDelete} itemsCount={1}>
-            <div className="focus:bg-accent focus:text-accent-foreground hover:bg-destructive/90 relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm transition-colors outline-none select-none hover:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-50">
-              Delete
-            </div>
-          </DeleteDialog>
+          <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+            <Trash2 /> Delete
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {deleting && <DeleteDialog open onOpenChange={setDeleting} onConfirm={handleDelete} itemsCount={1} />}
     </div>
   );
 };

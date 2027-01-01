@@ -51,7 +51,6 @@ import { useItemListState } from '@/hooks/useItemListState.ts';
 import { SidebarToggler } from '@/components/Sidebar/SidebarToggler.tsx';
 import { FolderBreadcrumb } from '@/components/Sidebar/FolderBreadcrumb';
 
-import { ActiveFilters } from '@/components/Sidebar/TagFilter';
 import { LibraryDrag } from '@/components/LibraryDrag';
 import { bookmarkRow } from '@/lib/drag';
 
@@ -505,7 +504,6 @@ const Table: React.FC = observer(() => {
           )}
         </div>
       </header>
-      <ActiveFilters />
 
       <div
         data-library-scroll=""

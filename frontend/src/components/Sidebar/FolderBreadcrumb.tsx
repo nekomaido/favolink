@@ -1,8 +1,7 @@
 import { ARCHIVED } from '../../../../shared';
 import { Fragment, useContext } from 'react';
 import { observer } from 'mobx-react-lite';
-import { Archive, Check, Inbox, Library, X } from 'lucide-react';
-import { FolderIcon } from '../FolderIcon';
+import { Check, X } from 'lucide-react';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -23,7 +22,10 @@ import { StoreContext } from '@/store/storeContext';
 
 export const FolderBreadcrumb = observer(() => {
   const store = useContext(StoreContext);
-  const { folder, selectFolder } = useItemListState();
+  const { folder, selectFolder, tags, untagged } = useItemListState();
+  const filters = untagged ? ['Untagged'] : tags.map((id) => '#' + (store.tags[id]?.title ?? 'Unknown tag'));
+  const filtering = filters.length > 0;
+  const filterLabel = filters.length > 1 ? filters.length + ' tags' : filters[0];
   const path = [{ id: 0, title: 'All bookmarks' }];
   if (folder === ARCHIVED) path.push({ id: ARCHIVED, title: 'Archived' });
   if (folder === -1) path.push({ id: -1, title: 'Unorganized' });
@@ -40,7 +42,7 @@ export const FolderBreadcrumb = observer(() => {
   }
   const current = path[path.length - 1];
   const parents = path.slice(1, -1).slice(-2);
-  const Icon = folder === 0 ? Library : folder === ARCHIVED ? Archive : Inbox;
+  const labelClass = 'truncate font-medium @max-2xl/main:text-base @max-2xl/main:font-semibold';
   const title = path.map((item) => item.title).join(' / ');
 
   return (
@@ -48,22 +50,7 @@ export const FolderBreadcrumb = observer(() => {
       aria-label="Folder path"
       className="flex min-w-0 items-center gap-1 @md/main:w-32 @2xl/main:w-48 @3xl/main:w-auto"
     >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={'Folder path: ' + title} title={title}>
-            {folder > 0 ? <FolderIcon folder={store.folderById.get(folder)} /> : <Icon className="text-muted-foreground" />}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="max-h-[60dvh] max-w-[min(22rem,90vw)] overflow-y-auto">
-          {path.map(({ id, title }) => (
-            <DropdownMenuItem key={id} onSelect={() => selectFolder(id)}>
-              <span className="min-w-0 wrap-anywhere">{title}</span>
-              {id === folder && <Check className="ml-auto" />}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <div className="min-w-0" title={title}>
+      <div className="min-w-0" title={filtering ? filters.join(' · ') : title}>
         <BreadcrumbList className="flex-nowrap gap-1 sm:gap-1">
           {parents.map(({ id, title }, index) => {
             const visible = index === parents.length - 1 ? 'hidden @4xl/main:flex' : 'hidden @7xl/main:flex';
@@ -81,16 +68,34 @@ export const FolderBreadcrumb = observer(() => {
             );
           })}
           <BreadcrumbItem className="min-w-0">
-            <BreadcrumbPage className="truncate font-medium @max-2xl/main:text-base @max-2xl/main:font-semibold">{current.title}</BreadcrumbPage>
+            {parents.length > 0 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className={labelClass} aria-label={'Folder path: ' + title}>
+                    {current.title}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-[60dvh] max-w-[min(22rem,90vw)] overflow-y-auto">
+                  {path.map(({ id, title }) => (
+                    <DropdownMenuItem key={id} onSelect={() => selectFolder(id)}>
+                      <span className="min-w-0 wrap-anywhere">{title}</span>
+                      {id === folder && <Check className="ml-auto" />}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <BreadcrumbPage className={labelClass}>{filterLabel ?? current.title}</BreadcrumbPage>
+            )}
           </BreadcrumbItem>
         </BreadcrumbList>
       </div>
-      {folder !== 0 && (
+      {(folder !== 0 || filtering) && (
         <Button
           variant="ghost"
           size="icon-xs"
           className="text-muted-foreground @max-2xl/main:size-9"
-          aria-label="Clear folder"
+          aria-label={filtering ? 'Clear tag filters' : 'Clear folder'}
           onClick={() => selectFolder(0)}
         >
           <X />

@@ -43,7 +43,7 @@ async function badge(tabId: number, text: string, title: string) {
   });
   await chrome.action.setBadgeText({ tabId, text });
 }
-async function capture(tab: chrome.tabs.Tab, review = false) {
+async function capture(tab: chrome.tabs.Tab) {
   if (tab.id === undefined) return;
   const tabId = tab.id;
   try {
@@ -82,7 +82,6 @@ async function capture(tab: chrome.tabs.Tab, review = false) {
       });
     if (
       quick &&
-      !review &&
       (await chrome.permissions.contains({ origins: [hostPattern(origin)] }))
     ) {
       try {
@@ -129,7 +128,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     sender.id !== chrome.runtime.id
   )
     return;
-  void capture(sender.tab, message.review === true);
+  void capture(sender.tab);
 });
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") void chrome.runtime.openOptionsPage();

@@ -77,17 +77,17 @@ export async function testClipper({ dir, base, api, user }) {
       }),
     );
     await fixture.goto(sample);
-    async function click(review = false) {
+    async function click() {
       await fixture.bringToFront();
-      await worker.evaluate(async (mode) => {
+      await worker.evaluate(async () => {
         const [tab] = await chrome.tabs.query({
           active: true,
           lastFocusedWindow: true,
         });
-        await globalThis.testClick(tab, mode);
-      }, review);
+        await globalThis.testClick(tab);
+      });
     }
-    async function editor(review = false) {
+    async function editor() {
       const popup = context.waitForEvent(
         "page",
         (p) =>
@@ -95,7 +95,7 @@ export async function testClipper({ dir, base, api, user }) {
           p.url() === "about:blank" ||
           p.url().startsWith(base + "/login"),
       );
-      await click(review);
+      await click();
       return popup;
     }
     const popup = await editor();
@@ -192,10 +192,7 @@ export async function testClipper({ dir, base, api, user }) {
     await options.locator("#folder").selectOption(String(design.id));
     await options.locator("#saveKey").click();
     await options.keyboard.press("Control+Shift+8");
-    await options.locator("#reviewKey").click();
-    await options.keyboard.press("Control+Shift+8");
-    await options.getByText(/Already assigned/).waitFor();
-    await options.keyboard.press("Control+Shift+9");
+    assert.equal(await options.locator(".shortcut").count(), 1);
     await options.getByRole("button", { name: "Save settings" }).click();
     await options.getByText("Settings saved.").waitFor();
     await options.reload();
@@ -257,15 +254,6 @@ export async function testClipper({ dir, base, api, user }) {
       1,
     );
     await duplicate.close();
-    await fixture.bringToFront();
-    const pending = context.waitForEvent("page", { timeout: 5000 });
-    await fixture.keyboard.press("Control+Shift+9");
-    const forced = await pending;
-    await forced
-      .getByText("Create Bookmark", { exact: true })
-      .first()
-      .waitFor();
-    await forced.close();
     await options.bringToFront();
     // Chrome cannot revoke required hosts in this pre-granted test manifest.
     await options.evaluate(() => {
@@ -275,7 +263,6 @@ export async function testClipper({ dir, base, api, user }) {
       };
     });
     await options.locator("[data-clear=saveKey]").click();
-    await options.locator("[data-clear=reviewKey]").click();
     await options.getByRole("button", { name: "Save settings" }).click();
     await options.getByText("Settings saved.").waitFor({ timeout: 5000 });
     assert.deepEqual(
@@ -335,7 +322,7 @@ export async function testClipper({ dir, base, api, user }) {
       false,
     );
     console.log(
-      "Clipper quick save, duplicates, forced review and signed-out fallback passed",
+      "Clipper quick save, duplicates and signed-out fallback passed",
     );
   } finally {
     await context.close();

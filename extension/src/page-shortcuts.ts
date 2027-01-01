@@ -1,10 +1,7 @@
 void (async () => {
-  const keys = await chrome.storage.local.get({ saveKey: "", reviewKey: "" });
+  let { saveKey } = await chrome.storage.local.get({ saveKey: "" }) as { saveKey: string };
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") return;
-    for (const key of ["saveKey", "reviewKey"]) {
-      if (changes[key]) keys[key] = changes[key].newValue;
-    }
+    if (area === "local" && changes.saveKey) saveKey = String(changes.saveKey.newValue ?? "");
   });
   window.addEventListener(
     "keydown",
@@ -27,13 +24,10 @@ void (async () => {
       )
         return;
       const key = shortcutKey(e);
-      if (!key || (key !== keys.saveKey && key !== keys.reviewKey)) return;
+      if (!key || key !== saveKey) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      void chrome.runtime.sendMessage({
-        action: "page-shortcut",
-        review: key === keys.reviewKey,
-      });
+      void chrome.runtime.sendMessage({ action: "page-shortcut" });
     },
     true,
   );

@@ -412,11 +412,21 @@ try {
       .first();
     const cover = card.locator("img.item__image");
     await cover.waitFor();
-    await card.getByRole("button", { name: "Open menu" }).click();
+    const menuTrigger = card.getByRole("button", { name: "Open menu" });
+    assert.equal(await menuTrigger.getAttribute("data-variant"), "ghost");
+    await menuTrigger.click();
     const menu = page.getByRole("menu");
     await menu.getByText("Edit bookmark").waitFor();
+    for (const name of ["Edit bookmark", "Refetch metadata", "Archive", "Delete"]) {
+      assert.equal(await menu.getByRole("menuitem", { name }).locator("svg").count(), 1);
+    }
     assert.equal(await menu.getByText("Make a copy").count(), 0);
     await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await menuTrigger.click();
+    await menu.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("alertdialog").getByText("Cancel").click();
+    await page.getByRole("alertdialog").waitFor({ state: "hidden" });
     await menu.waitFor({ state: "hidden" });
     const archiveTarget = page
       .getByRole("navigation", { name: "Library" })
@@ -428,6 +438,9 @@ try {
     await menu.getByRole("menuitem", { name: "Archive", exact: true }).click();
     await card.waitFor({ state: "detached" });
     await archiveTarget.click();
+    const headerPath = page.locator("header [data-slot=breadcrumb]");
+    await headerPath.getByText("Archived", { exact: true }).waitFor();
+    assert.equal(await headerPath.locator("svg:not(.lucide-x)").count(), 0);
     await card.getByRole("button", { name: "Open menu" }).click();
     await menu.getByRole("menuitem", { name: "Restore" }).click();
     await card.waitFor({ state: "detached" });
@@ -492,6 +505,7 @@ try {
     await cover.click();
     const editDialog = page.getByRole("dialog", { name: "Edit Bookmark" });
     await editDialog.waitFor();
+    assert.equal(await editDialog.getByRole("button", { name: "Save as copy" }).count(), 0);
     assert.equal(
       await editDialog.getByRole("button", { name: "New folder" }).count(),
       0,
@@ -702,7 +716,11 @@ try {
       .locator("header")
       .getByRole("navigation", { name: "Folder path" });
     await folderPath.getByText("Type", { exact: true }).waitFor();
-    await folderPath.locator('[data-folder-icon="Reading"]').waitFor();
+    assert.equal(await folderPath.locator("[data-folder-icon]").count(), 0);
+    await folderPath.getByText("Type", { exact: true }).click();
+    await page.getByRole("menuitem", { name: "Design" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu").waitFor({ state: "hidden" });
     const designIcon = library
       .getByTitle("Design", { exact: true })
       .locator("svg");
@@ -737,31 +755,42 @@ try {
     assert.equal(await filterPanel.getByLabel("Find tag").count(), 0);
     const artworkTag = filterPanel.getByRole("button", { name: "#UX/UI" });
     const artwork = page.getByText("Imported artwork", { exact: true });
+    const tagLayout = () =>
+      filterPanel.locator("button[aria-pressed]").evaluateAll((buttons) =>
+        buttons.map((button) => button.getBoundingClientRect().toJSON()),
+      );
+    const initialTags = await tagLayout();
+    const resultsArea = page.locator("[data-library-scroll]");
+    const initialArea = await resultsArea.boundingBox();
     await artworkTag.click();
     await artwork.waitFor();
-    await folderPath.getByLabel("Folder path: All bookmarks").waitFor();
+    await folderPath.getByText("#UX/UI", { exact: true }).waitFor();
+    assert.equal(await folderPath.getByLabel("Folder path: All bookmarks").count(), 0);
     assert.equal(new URL(page.url()).searchParams.has("folder"), false);
     await findBookmark.waitFor({ state: "hidden" });
     await filterPanel.getByRole("button", { name: /#live2d/ }).click();
-    await page.getByText("Match any", { exact: true }).waitFor();
+    await filterPanel.getByRole("button", { name: "#live2d", pressed: true }).waitFor();
+    await folderPath.getByText("2 tags", { exact: true }).waitFor();
+    assert.deepEqual(await tagLayout(), initialTags);
+    assert.deepEqual(await resultsArea.boundingBox(), initialArea);
     await findBookmark.waitFor();
     await artwork.waitFor();
     await artworkTag.click();
     await artwork.waitFor({ state: "hidden" });
-    await page
-      .getByText("Match any", { exact: true })
-      .waitFor({ state: "hidden" });
+    await filterPanel.getByRole("button", { name: "#UX/UI", pressed: false }).waitFor();
+    await folderPath.getByText("#live2d", { exact: true }).waitFor();
     await findBookmark.waitFor();
     await library.getByTitle("Type", { exact: true }).click();
     await folderPath.getByText("Type", { exact: true }).waitFor();
     assert.equal(new URL(page.url()).searchParams.has("tags"), false);
     await filterPanel.getByRole("button", { name: /Untagged/ }).click();
     await page.getByText("HTML test", { exact: true }).waitFor();
-    await folderPath.getByLabel("Folder path: All bookmarks").waitFor();
-    await page
-      .locator("main")
-      .getByText("Clear filters", { exact: true })
-      .click();
+    assert.equal(await folderPath.getByLabel("Folder path: All bookmarks").count(), 0);
+    assert.deepEqual(await tagLayout(), initialTags);
+    await folderPath.getByText("Untagged", { exact: true }).waitFor();
+    await folderPath.getByLabel("Clear tag filters").click();
+    await folderPath.getByText("All bookmarks", { exact: true }).waitFor();
+    assert.equal(await folderPath.locator("svg").count(), 0);
     await findBookmark.waitFor();
     await page.getByText("HTML test", { exact: true }).waitFor();
     await library.getByRole("button", { name: "New folder" }).click();

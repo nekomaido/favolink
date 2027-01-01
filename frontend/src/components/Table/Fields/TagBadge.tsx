@@ -13,7 +13,7 @@ export const TagBadge = observer(({ tagID }: { tagID: number }) => {
       type="button"
       aria-pressed={tags.includes(tagID)}
       onClick={() => toggleTag(tagID)}
-      className="bg-muted hover:bg-accent text-muted-foreground hover:text-foreground aria-pressed:ring-foreground/40 rounded-full px-2.5 py-0.5 text-xs font-medium wrap-anywhere aria-pressed:ring-1"
+      className="bg-muted hover:bg-accent text-muted-foreground hover:text-foreground aria-pressed:bg-sidebar-primary aria-pressed:text-sidebar-primary-foreground rounded-full px-2.5 py-0.5 text-xs font-medium wrap-anywhere"
     >
       #{tag.title}
     </button>

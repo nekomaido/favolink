@@ -29,11 +29,11 @@ npm run dev
 
 The current app and extension should be built together.
 
-## Keyboard shortcuts
+## Keyboard shortcut
 
-Open **Favolink Clipper → Options → Keyboard shortcuts**. Click **Record** next to either action, press a combination such as **Ctrl+Shift+8**, then choose **Save settings**. Allow site access and refresh existing tabs. To replace a shortcut, click its current combination. Use **Clear** and save to remove it.
+Open **Favolink Clipper → Options → Keyboard shortcut**. Click **Record** next to **Save bookmark**, press a combination such as **Ctrl+Shift+8**, then choose **Save settings**. Allow site access and refresh existing tabs. To replace a shortcut, click its current combination. Use **Clear** and save to remove it.
 
-These shortcuts run on ordinary HTTP and HTTPS pages with focus outside editable fields. They require optional access to those pages. Chrome or the operating system can intercept reserved keys. Clearing both shortcuts disables the page listener and requests removal of broad site access.
+The shortcut runs on ordinary HTTP and HTTPS pages with focus outside editable fields. It requires optional access to those pages. Chrome or the operating system can intercept reserved keys. Clearing the shortcut disables the page listener and requests removal of broad site access.
 
 The editor remembers your last folder on this site. To set a default folder for one-click saves, enable **Save in one click**, allow site access, choose a folder and click **Save settings**. A deleted destination opens the editor for review.
 
@@ -45,7 +45,7 @@ Run `npm run extension:dev` in another terminal to watch TypeScript, HTML, CSS a
 
 - `src/background.ts` captures metadata on the active tab in response to a toolbar or keyboard action. Image priority is Open Graph, Twitter and then the first image.
 - `src/settings.ts` and `src/options.ts` handle the instance address, one-click preference and default folder ID. Only these settings are stored locally. No password or session token is copied into extension storage.
-- `src/shortcuts.ts` records optional page shortcuts. The isolated page listener sends the action to the extension only when a shortcut matches.
+- `src/shortcuts.ts` records the optional save shortcut. The isolated page listener sends the action to the extension only when a shortcut matches.
 - `static/` contains the manifest and options page. The editor gets draft fields in the URL fragment, which can appear in browser history. No automatic background browsing takes place.
 - `assets.mjs` copies the icons, static files and [shared theme](../frontend/src/theme.css). The options page follows the system theme. The bookmark editor uses your Favolink theme. Rebuild both after changing shared colors or corner sizes.
 - The manifest public key keeps the unpacked ID stable. If a published build uses another ID, update the exact clipper origin in `server/auth.ts` for one-click saving. Server requests still require a valid session. The origin exception only applies to bookmark creation.
@@ -61,4 +61,4 @@ npx playwright-core install chromium --no-shell
 npm run extension:test
 ```
 
-Run from the repository root. Chrome runs the app suite and Playwright Chromium tests the extension with a temporary profile and Worker on port 18789. The test copy pre-grants web access, simulates permission removal and invokes the toolbar handler programmatically. Tests press the custom shortcuts on a fixture page. Verify Chrome's permission prompts and toolbar button manually when packaging.
+Run from the repository root. Chrome runs the app suite and Playwright Chromium tests the extension with a temporary profile and Worker on port 18789. The test copy pre-grants web access, simulates permission removal and invokes the toolbar handler programmatically. Tests press the custom shortcut on a fixture page. Verify Chrome's permission prompts and toolbar button manually when packaging.

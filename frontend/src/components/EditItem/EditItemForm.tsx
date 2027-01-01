@@ -114,14 +114,6 @@ const EditItemForm = observer(
       success();
     };
 
-    const handleSaveCopy = async (values: ItemDraft) => {
-      const result = await store.createItem(values);
-      if (!result) {
-        return;
-      }
-      success();
-    };
-
     const handleDelete = async (id) => {
       const result = await store.deleteItems([id]);
       if (!result) {
@@ -392,13 +384,7 @@ const EditItemForm = observer(
               Cancel
             </Button>
 
-            {item && (
-              <Button onClick={form.handleSubmit(handleSaveCopy)} type="button" variant="outline">
-                Save as copy
-              </Button>
-            )}
-
-            <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Button type="submit" className={item ? 'col-span-full' : undefined} disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting && <Spinner />}
               {item ? 'Save changes' : 'Save'}
             </Button>
