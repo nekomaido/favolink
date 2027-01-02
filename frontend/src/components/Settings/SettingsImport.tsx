@@ -54,14 +54,12 @@ export const SettingsImport = ({ onSuccess }: { onSuccess?: () => void }) => {
   };
 
   const submit = async () => {
-    let success;
+    if (!selectedFile || isLoading) return;
     setIsLoading(true);
-
-    success = await store.importBookmarks(selectedFile);
-    setIsLoading(false);
-
-    if (success && onSuccess) {
-      onSuccess();
+    try {
+      if (await store.importBookmarks(selectedFile)) onSuccess?.();
+    } finally {
+      setIsLoading(false);
     }
   };
 

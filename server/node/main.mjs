@@ -12,10 +12,11 @@ import { startPreviewBridge } from "./preview-bridge.mjs";
 
 const directory = process.env.DATA_DIR || "./.favolink";
 const port = Number(process.env.PORT || 8787);
-const origin = process.env.APP_ORIGIN ? new URL(process.env.APP_ORIGIN) : null;
+const configuredOrigin = process.env.APP_ORIGIN;
+const origin = configuredOrigin ? URL.parse(configuredOrigin) : null;
 if (
-  origin &&
-  (origin.protocol !== "https:" || origin.href !== origin.origin + "/")
+  configuredOrigin &&
+  (!origin || origin.protocol !== "https:" || origin.href !== origin.origin + "/")
 )
   throw Error("APP_ORIGIN must be an HTTPS origin without a path.");
 

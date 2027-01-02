@@ -16,6 +16,7 @@ export type Env = {
         title: string;
         firstImage: string;
         meta: Record<string, string>;
+        icons: string[];
       }>;
     };
     AUTH_LIMIT: RateLimit;
@@ -116,7 +117,9 @@ app.use("*", async (c, next) => {
       );
     const input = await c.req.json<{ current?: string }>();
     const { password } = (
-      path === "/auth/login" ? credentials : newPassword
+      path === "/auth/login"
+        ? z.object({ password: z.string().min(1).max(256) })
+        : newPassword
     ).parse(input);
     const change = path === "/auth/change";
     if (change && !owner?.expires)
@@ -135,7 +138,7 @@ app.use("*", async (c, next) => {
         ),
       )
     )
-      return c.json({ error: "Incorrect password" }, 401);
+      return c.json({ error: "Wrong password" }, 401);
     const operations = [];
     if (path !== "/auth/login") {
       const salt = crypto.randomUUID();
@@ -176,6 +179,39 @@ app.use("*", async (c, next) => {
   }
   if (path === "/auth/me")
     return c.json({ setup: !owner, authenticated: Boolean(owner?.expires) });
+  if (c.req.method === "GET" && path === "/branding") {
+    const rows = await db
+      .prepare(
+        "SELECT key,value FROM app_settings WHERE key IN ('app_name','app_logo','app_logo_v')",
+      )
+      .all<{ key: string; value: string }>();
+    const map = Object.fromEntries(rows.results.map((r) => [r.key, r.value]));
+    return c.json({
+      name: map.app_name || "",
+      hasLogo: Boolean(map.app_logo),
+      version: map.app_logo_v || "",
+    });
+  }
+  if (c.req.method === "GET" && path === "/branding/logo") {
+    const value = await db
+      .prepare("SELECT value FROM app_settings WHERE key='app_logo'")
+      .first<string>("value");
+    if (!value) return c.body(null, 404);
+    const match = value.match(
+      /^data:(image\/(?:png|jpeg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon));base64,([A-Za-z0-9+/=]+)$/,
+    );
+    if (!match) return c.body(null, 404);
+    const [, mime, b64] = match;
+    const raw = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+    const headers: Record<string, string> = {
+      "content-type": mime,
+      "x-content-type-options": "nosniff",
+      "cache-control": "no-cache",
+    };
+    if (mime === "image/svg+xml")
+      headers["content-security-policy"] = "sandbox";
+    return new Response(raw, { headers });
+  }
   if (!owner?.expires) return c.json({ error: "Sign in required" }, 401);
   await next();
 });

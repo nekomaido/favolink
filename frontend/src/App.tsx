@@ -8,8 +8,10 @@ import { SetupImport } from './pages/SetupImport.tsx';
 import { SetupIntegrations } from './pages/SetupIntegrations.tsx';
 import { Toaster } from './components/ui/sonner';
 import { NotFound } from './layouts/NotFound.tsx';
+import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner.tsx';
 import { ItemList } from '@/pages/ItemList.tsx';
+import { Overview } from '@/pages/Overview.tsx';
 import { CreateItem } from '@/pages/CreateItem.tsx';
 import { EditItem } from '@/pages/EditItem.tsx';
 
@@ -18,6 +20,7 @@ const InitMiddleware = observer(() => {
 
   useEffect(() => {
     void store.checkSession();
+    void store.prefStore.loadBranding();
   }, [store]);
 
   if (store.authState === 'loading') {
@@ -56,9 +59,22 @@ const SetupMiddleware = observer(() => {
   return <Outlet />;
 });
 
+function RouteErrorBoundary() {
+  return (
+    <NotFound>
+      <h1 className="text-xl font-semibold">Something went wrong</h1>
+      <p className="text-muted-foreground mt-2 text-sm">Reload the page to try again.</p>
+      <Button className="mt-4" onClick={() => window.location.reload()}>
+        Reload page
+      </Button>
+    </NotFound>
+  );
+}
+
 const router = createBrowserRouter([
   {
     element: <InitMiddleware />,
+    ErrorBoundary: RouteErrorBoundary,
     children: [
       {
         element: <SetupMiddleware />,
@@ -68,6 +84,7 @@ const router = createBrowserRouter([
             element: <AuthMiddleware />,
             children: [
               { path: '/', element: <ItemList /> },
+              { path: '/overview', element: <Overview /> },
               { path: '/setup/import', element: <SetupImport /> },
               { path: '/setup/integrations', element: <SetupIntegrations /> },
               { path: '/create-item', element: <CreateItem /> },
@@ -79,7 +96,7 @@ const router = createBrowserRouter([
       { path: '/setup', element: <Setup />, id: 'setup' },
     ],
   },
-  { path: '*', element: <NotFound /> },
+  { path: '*', element: <NotFound />, ErrorBoundary: RouteErrorBoundary },
 ]);
 
 export const App = () => {

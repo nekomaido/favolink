@@ -1,4 +1,4 @@
-import { ARCHIVED } from '../../../../shared';
+import { ARCHIVED, type Folder } from '../../../../shared';
 import { Fragment, useContext } from 'react';
 import { observer } from 'mobx-react-lite';
 import { Check, X } from 'lucide-react';
@@ -20,30 +20,31 @@ import {
 import { useItemListState } from '@/hooks/useItemListState';
 import { StoreContext } from '@/store/storeContext';
 
+function getFolderPath(folder: number, folders: ReadonlyMap<number, Folder>) {
+  const root = { id: 0, title: 'All bookmarks' };
+  if (folder === ARCHIVED) return [root, { id: ARCHIVED, title: 'Archived' }];
+  if (folder === -1) return [root, { id: -1, title: 'Unorganized' }];
+  if (folder === 0) return [root];
+
+  const path = [];
+  for (let item = folders.get(folder); item; item = item.parent ? folders.get(item.parent) : undefined) {
+    path.push(item);
+  }
+  return [root, ...(path.length ? path.reverse() : [{ id: folder, title: 'Unknown folder' }])];
+}
+
 export const FolderBreadcrumb = observer(() => {
   const store = useContext(StoreContext);
   const { folder, selectFolder, tags, untagged } = useItemListState();
   const filters = untagged ? ['Untagged'] : tags.map((id) => '#' + (store.tags[id]?.title ?? 'Unknown tag'));
   const filtering = filters.length > 0;
   const filterLabel = filters.length > 1 ? filters.length + ' tags' : filters[0];
-  const path = [{ id: 0, title: 'All bookmarks' }];
-  if (folder === ARCHIVED) path.push({ id: ARCHIVED, title: 'Archived' });
-  if (folder === -1) path.push({ id: -1, title: 'Unorganized' });
-  if (folder > 0) {
-    const byId = store.folderById;
-    const ancestors: typeof path = [];
-    let item = byId.get(folder);
-    while (item) {
-      ancestors.push(item);
-      item = item.parent ? byId.get(item.parent) : undefined;
-    }
-    if (!ancestors.length) ancestors.push({ id: folder, title: 'Unknown folder' });
-    path.push(...ancestors.reverse());
-  }
+  const path = getFolderPath(folder, store.folderById);
   const current = path[path.length - 1];
   const parents = path.slice(1, -1).slice(-2);
   const labelClass = 'truncate font-medium @max-2xl/main:text-base @max-2xl/main:font-semibold';
   const title = path.map((item) => item.title).join(' / ');
+  const deep = folder > 0 && store.prefStore.includeSubfolderItems;
 
   return (
     <Breadcrumb
@@ -89,6 +90,7 @@ export const FolderBreadcrumb = observer(() => {
             )}
           </BreadcrumbItem>
         </BreadcrumbList>
+        {deep && <div className="text-muted-foreground truncate text-xs">Including subfolders</div>}
       </div>
       {(folder !== 0 || filtering) && (
         <Button

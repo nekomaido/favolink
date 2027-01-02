@@ -6,6 +6,7 @@ import {
   HardDrive,
   Import,
   Info,
+  Palette,
   Puzzle,
   Shield,
   SlidersHorizontal,
@@ -18,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { StoreContext } from '@/store/storeContext';
 import { SettingsAbout } from './SettingsAbout';
+import { SettingsAppearance } from './SettingsAppearance';
 import { SettingsAuth } from './SettingsAuth';
 import { SettingsExport } from './SettingsExport';
 import { SettingsImport } from './SettingsImport';
@@ -26,6 +28,7 @@ import { SettingsStorage } from './SettingsStorage';
 
 const sections = [
   { id: 'auth', title: 'Authentication', icon: Shield, panel: SettingsAuth },
+  { id: 'appearance', title: 'Appearance', icon: Palette, panel: SettingsAppearance },
   { id: 'integrations', title: 'Integrations', icon: Puzzle, panel: SettingsIntegrations },
   { id: 'import', title: 'Import', icon: Import, panel: SettingsImport },
   { id: 'export', title: 'Export', icon: Upload, panel: SettingsExport },

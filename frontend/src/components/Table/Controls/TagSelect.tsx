@@ -14,25 +14,30 @@ type Props = {
   onSubmit: (changes: { newSelectedTagsAll: TagChoice[]; newSelectedTagsSome: number[] }) => Promise<boolean>;
 };
 
+type TagDraft = { common: TagChoice[]; partial: number[] };
+
 const BulkTagEditor = observer(
   ({ selectedTagsAll, selectedTagsSome, onSubmit, close }: Props & { close: () => void }) => {
     const store = useContext(StoreContext);
-    const [common, setCommon] = useState<TagChoice[]>(selectedTagsAll);
-    const [partial, setPartial] = useState(selectedTagsSome);
+    const [draft, setDraft] = useState<TagDraft>();
+    const { common, partial } = draft ?? { common: selectedTagsAll, partial: selectedTagsSome };
     const [busy, setBusy] = useState(false);
+    const commonTags = new Set(common);
     const changed =
       partial.length !== selectedTagsSome.length ||
       common.length !== selectedTagsAll.length ||
-      selectedTagsAll.some((id) => !common.includes(id));
+      selectedTagsAll.some((id) => !commonTags.has(id));
     const update = (next: TagChoice[]) => {
-      setCommon(next);
-      setPartial((prev) => prev.filter((id) => !next.includes(id)));
+      const selected = new Set(next);
+      setDraft({ common: next, partial: partial.filter((id) => !selected.has(id)) });
     };
     const apply = async () => {
       setBusy(true);
-      const done = await onSubmit({ newSelectedTagsAll: common, newSelectedTagsSome: partial });
-      setBusy(false);
-      if (done) close();
+      try {
+        if (await onSubmit({ newSelectedTagsAll: common, newSelectedTagsSome: partial })) close();
+      } finally {
+        setBusy(false);
+      }
     };
     return (
       <>
@@ -64,7 +69,7 @@ const BulkTagEditor = observer(
                       className="rounded-full"
                       aria-label={'Remove #' + name + ' from all'}
                       title="Remove from all"
-                      onClick={() => setPartial((prev) => prev.filter((v) => v !== id))}
+                      onClick={() => setDraft({ common, partial: partial.filter((tag) => tag !== id) })}
                     >
                       <X />
                     </Button>
@@ -82,13 +87,14 @@ const BulkTagEditor = observer(
   }
 );
 
-export function BulkTagSelect({ children, ...props }: Props & { children: ReactNode }) {
+export function BulkTagSelect({ children, itemIds, ...props }: Props & { children: ReactNode; itemIds: number[] }) {
   const [open, setOpen] = useState(false);
+  const editorKey = JSON.stringify([itemIds, props.selectedTagsAll, props.selectedTagsSome]);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3" side="top" sideOffset={8}>
-        <BulkTagEditor {...props} close={() => setOpen(false)} />
+        <BulkTagEditor key={editorKey} {...props} close={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );

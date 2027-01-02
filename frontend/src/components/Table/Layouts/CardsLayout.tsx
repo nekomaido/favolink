@@ -1,7 +1,7 @@
 import { BookmarkRow } from '@/components/LibraryDrag';
 import { BookmarkCheckbox } from '../Controls/BookmarkCheckbox';
 import { Card, CardContent } from '../../ui/card.tsx';
-import { renderField } from '@/components/Table/FieldFormatters.tsx';
+import { FieldFormatter } from '@/components/Table/FieldFormatters.tsx';
 
 export const CardsLayout = ({ rows, rowProps, selecting }) => {
   return (
@@ -17,7 +17,7 @@ export const CardsLayout = ({ rows, rowProps, selecting }) => {
           >
             {selecting && <BookmarkCheckbox row={row} className="absolute top-3 right-3 z-10 shadow-md" />}
             <CardContent className="flex h-full flex-col gap-2.5 text-left">
-              {row.getVisibleCells().map((cell) => renderField({ cell }))}
+              {row.getVisibleCells().map((cell) => <FieldFormatter key={cell.id} cell={cell} />)}
             </CardContent>
           </BookmarkRow>
         );

@@ -2,14 +2,12 @@ import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog.tsx';
 import EditItemForm from '@/components/EditItem/EditItemForm.tsx';
 import { observer } from 'mobx-react-lite';
-import { useContext, useMemo } from 'react';
+import { useContext, useState } from 'react';
 import { StoreContext } from '@/store/storeContext.ts';
 
 export const EditItemDialog = observer(() => {
   const store = useContext(StoreContext);
-  const item = useMemo(() => {
-    return store.items.find((item) => item.id === store.modalOpenItemID);
-  }, [store.items, store.modalOpenItemID]);
+  const [item] = useState(() => store.items.find((item) => item.id === store.modalOpenItemID) ?? null);
 
   const focusProps = useDialogFocus();
   return (

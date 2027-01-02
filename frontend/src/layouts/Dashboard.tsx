@@ -56,7 +56,7 @@ export const Dashboard = observer(({ children }: { children: React.ReactNode }) 
             </ResizablePanel>
           </ResizablePanelGroup>
         </SidebarProvider>
-        {store.isItemModalOpen && <EditItemDialog />}
+        {store.isItemModalOpen && <EditItemDialog key={store.modalOpenItemID ?? 'new'} />}
         {store.isSettingsModalOpen && <SettingsDialog />}
       </SidebarPanelContext.Provider>
     </>

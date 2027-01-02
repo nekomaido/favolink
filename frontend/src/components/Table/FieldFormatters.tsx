@@ -1,4 +1,5 @@
-import { flexRender } from '@tanstack/react-table';
+import { flexRender, type Cell } from '@tanstack/react-table';
+import type { ItemType } from '@/lib/types';
 
 export const TitleFormatter = ({ output }) => {
   return (
@@ -36,8 +37,9 @@ export const DateFormatter = ({ output, cell }) => {
   );
 };
 
-export const renderField = ({ cell }) => {
-  const isActionColumn = cell.column.columnDef.meta?.isAction ?? false;
+export function FieldFormatter({ cell }: { cell: Cell<ItemType, unknown> }) {
+  const meta = cell.column.columnDef.meta;
+  const isActionColumn = meta && 'isAction' in meta && meta.isAction === true;
   const value = cell.getValue();
 
   if (!isActionColumn && (value === undefined || value === null || value === '')) {
@@ -55,8 +57,8 @@ export const renderField = ({ cell }) => {
     default: output,
   };
   return (
-    <div className={`${cell.column.id}-container`} key={cell.id}>
+    <div className={`${cell.column.id}-container`}>
       {componentMap[cell.column.id] || componentMap.default}
     </div>
   );
-};
+}

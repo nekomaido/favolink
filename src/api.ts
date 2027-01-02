@@ -2,6 +2,12 @@ import { QueryClient } from "@tanstack/react-query";
 export const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 15000 } },
 });
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
 export async function api<T = unknown>(
   path: string,
   data?: unknown,
@@ -12,18 +18,19 @@ export async function api<T = unknown>(
     method,
     body: data ? JSON.stringify(data) : undefined,
   });
-  const result = await r.json();
   if (!r.ok) {
     if (r.status === 401 && !path.startsWith("auth/")) location.reload();
-    throw Error(result.error || "Request failed");
+    const result = await r.json().catch(() => null);
+    throw new ApiError(r.status, result?.error || "Request failed");
   }
-  return result;
+  return r.json();
 }
 export const refresh = () => client.invalidateQueries();
 export function download(name: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.href = url;
   a.download = name;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+  setTimeout(() => URL.revokeObjectURL(url), 500);
 }

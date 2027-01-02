@@ -17,7 +17,6 @@ import {
   CornerLeftUp,
   Inbox,
   Plus,
-  Settings2,
   ChevronRight,
   FolderPlus,
   Pencil,
@@ -26,13 +25,8 @@ import {
 } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible';
-import { Button, buttonVariants } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-  DropdownMenuCheckboxItem,
-} from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { useItemListState } from '@/hooks/useItemListState';
 import { StoreContext } from '@/store/storeContext';
 import { FolderDialog, type FolderAction } from '../FolderPicker';
@@ -46,11 +40,11 @@ const palette = { Default: null, ...folderColors };
 
 export const Folders = observer(() => {
   const store = useContext(StoreContext);
-  const pref = store.prefStore;
   const { folder, selectFolder } = useItemListState();
   const { isMobile, toggleSidebar } = useSidebar();
   const [action, setAction] = useState<FolderAction | null>(null);
   const [collapsed, setCollapsed] = useState<number[]>([]);
+  const collapsedIds = new Set(collapsed);
   const [editing, setEditing] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const create = async (parent: number | null) => {
@@ -123,7 +117,7 @@ export const Folders = observer(() => {
   const tree = (parent: number | null, depth = 0) =>
     (store.folderChildren.get(parent) ?? []).map((f) => {
       const kids = store.folderChildren.has(f.id);
-      const expanded = !collapsed.includes(f.id);
+      const expanded = !collapsedIds.has(f.id);
       return (
         <Collapsible
           key={f.id}
@@ -165,7 +159,7 @@ export const Folders = observer(() => {
                       <FolderIcon folder={f} />
                     </span>
                   }
-                  count={pref.displayFolderItemCounts && count(store.counts.byFolder[f.id] ?? 0)}
+                  count={count(store.counts.byFolder[f.id] ?? 0)}
                 />
               </FolderRow>
             </ContextMenuTrigger>
@@ -267,27 +261,6 @@ export const Folders = observer(() => {
         >
           <Plus />
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-7" aria-label="Folder settings">
-              <Settings2 />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuCheckboxItem
-              checked={pref.includeSubfolderItems}
-              onCheckedChange={pref.setIncludeSubfolderItems}
-            >
-              Show subfolders
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem
-              checked={pref.displayFolderItemCounts}
-              onCheckedChange={pref.setDisplayFolderItemCounts}
-            >
-              Show counts
-            </DropdownMenuCheckboxItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
       {tree(null)}
       <div

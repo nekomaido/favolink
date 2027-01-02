@@ -15,15 +15,15 @@ export function ThemeToggler() {
   return (
     <Button type="button" variant="ghost" size="icon" onClick={switchTheme}>
       <Sun
-        className="absolute scale-0 rotate-90 transition-all data-[active=true]:scale-100 data-[active=true]:rotate-0"
+        className="absolute scale-0 rotate-90 transition-transform data-[active=true]:scale-100 data-[active=true]:rotate-0"
         data-active={theme === 'light'}
       />
       <Moon
-        className="absolute scale-0 rotate-90 transition-all data-[active=true]:scale-100 data-[active=true]:rotate-0"
+        className="absolute scale-0 rotate-90 transition-transform data-[active=true]:scale-100 data-[active=true]:rotate-0"
         data-active={theme === 'dark'}
       />
       <SunMoon
-        className="absolute scale-0 rotate-90 transition-all data-[active=true]:scale-100 data-[active=true]:rotate-0"
+        className="absolute scale-0 rotate-90 transition-transform data-[active=true]:scale-100 data-[active=true]:rotate-0"
         data-active={theme === 'system'}
       />
       <span className="sr-only">Toggle theme</span>

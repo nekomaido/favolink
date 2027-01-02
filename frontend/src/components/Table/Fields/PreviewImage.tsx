@@ -1,35 +1,31 @@
 import * as React from 'react';
-import { useEffect } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog.tsx';
 import { IconX } from '@tabler/icons-react';
-import { ImageOff } from 'lucide-react';
 import { cn } from '@/lib/utils.ts';
 import { Spinner } from '@/components/ui/spinner.tsx';
 import { ItemType } from '@/lib/types.ts';
+import { BookmarkFavicon } from '@/components/Table/Fields/BookmarkFavicon.tsx';
 
-export const PreviewImage = ({
-  inline = false,
-  imageUrl,
-  item,
-  className,
-}: {
+type PreviewImageProps = {
   inline?: boolean;
   imageUrl: string;
   item: ItemType | null;
   className?: string;
-}) => {
-  const [isLoaded, setIsLoaded] = React.useState<boolean | null>(null); // null for loading in progress, true for success, false for failure
-  const imageLocalURL =
-    item?.id && item.image === imageUrl
-      ? '/api/v1/images/' + item.id + '?v=' + encodeURIComponent(item.updated_at)
+};
+
+export function PreviewImage(props: PreviewImageProps) {
+  const { imageUrl, item } = props;
+  const imageLocalURL = !imageUrl
+    ? ''
+    : item?.id && item.image === imageUrl
+      ? '/api/v1/images/' + item.id + '?v=' + encodeURIComponent(item.updated ?? item.updated_at)
       : '/api/v1/preview?url=' + encodeURIComponent(imageUrl);
+  return <ImagePreview key={imageLocalURL} {...props} imageLocalURL={imageLocalURL} />;
+}
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsLoaded(null);
-  }, [imageUrl]);
-
-  const thumbnail = (
+function ImagePreview({ inline, imageUrl, item, className, imageLocalURL }: PreviewImageProps & { imageLocalURL: string }) {
+  const [isLoaded, setIsLoaded] = React.useState<boolean | null>(imageLocalURL ? null : false);
+  const thumbnail = imageLocalURL ? (
     <img
       draggable={false}
       alt={inline ? '' : 'Preview'}
@@ -38,7 +34,7 @@ export const PreviewImage = ({
       onLoad={() => setIsLoaded(true)}
       onError={() => setIsLoaded(false)}
     />
-  );
+  ) : null;
   return (
     <div className="group item__image-container relative">
       {isLoaded === null && (
@@ -54,15 +50,15 @@ export const PreviewImage = ({
       {isLoaded === false && (
         <div
           className={cn(
-            'text-muted-foreground item__image flex min-h-16 min-w-16 items-center justify-center bg-muted',
+            'text-muted-foreground item__image flex min-h-16 min-w-16 items-center justify-center bg-muted/60',
             className
           )}
-          title={`Image link is broken: ${imageUrl}`}
+          title={imageUrl ? `Preview unavailable: ${imageUrl}` : undefined}
         >
-          <ImageOff />
+          <BookmarkFavicon item={item} className="size-10 rounded-md" fallbackClassName="size-7 text-muted-foreground/70" />
         </div>
       )}
-      {inline ? (
+      {inline || !thumbnail ? (
         thumbnail
       ) : (
         <Dialog>
@@ -97,4 +93,4 @@ export const PreviewImage = ({
       )}
     </div>
   );
-};
+}

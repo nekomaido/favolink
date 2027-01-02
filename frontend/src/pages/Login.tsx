@@ -11,9 +11,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { observer } from 'mobx-react-lite';
 import { Auth } from '@/layouts/Auth.tsx';
 import { Spinner } from '@/components/ui/spinner.tsx';
+import { ApiError } from '../../../src/api';
 
 const formSchema = z.object({
-  password: z.string().min(1, { message: 'Password is required' }),
+  password: z.string().min(1, { message: 'Password is required' }).max(256),
 });
 export const Login = observer(() => {
   const location = useLocation();
@@ -46,7 +47,18 @@ export const Login = observer(() => {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    await store.login(values);
+    form.clearErrors();
+    try {
+      await store.login(values);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        form.setError('password', { message: error.message }, { shouldFocus: true });
+      } else {
+        form.setError('root', {
+          message: error instanceof ApiError ? error.message : 'Could not sign in. Try again.',
+        });
+      }
+    }
   }
 
   return (
@@ -69,12 +81,17 @@ export const Login = observer(() => {
                           <FormLabel>Password</FormLabel>
                         </div>
                         <FormControl>
-                          <Input type="password" autoComplete="current-password" placeholder="Enter your password" {...field} />
+                          <Input type="password" autoComplete="current-password" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
+                  {form.formState.errors.root && (
+                    <p role="alert" className="text-destructive text-sm">
+                      {form.formState.errors.root.message}
+                    </p>
+                  )}
                   <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
                     {form.formState.isSubmitting && <Spinner />}
                     Sign in

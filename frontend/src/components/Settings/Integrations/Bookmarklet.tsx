@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { ChevronRightIcon, Copy, Eye, EyeOff, Feather, GitCompare, Bookmark, Shield, Move } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card.tsx';
-import { Button, buttonVariants } from '@/components/ui/button.tsx';
+import { Button } from '@/components/ui/button.tsx';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.tsx';
 import { useIsMobile } from '@/hooks/use-mobile.ts';
 import { cn } from '@/lib/utils.ts';
@@ -11,6 +12,72 @@ import { Textarea } from '@/components/ui/textarea.tsx';
 import { toast } from 'sonner';
 import { InstallStep } from './InstallStep.tsx';
 
+// The browser runs this function from the bookmark URL, so it must be self-contained.
+const bookmarkletFunction = () => {
+  const urlParams = new URLSearchParams();
+  urlParams.append('url', window.location.href);
+  urlParams.append('title', document.title);
+  const meta_description = document.querySelector('meta[name="description"]');
+  if (meta_description) {
+    urlParams.append('description', meta_description.getAttribute('content') || '');
+  }
+
+  const imageUrl =
+    document.querySelector('meta[property="og:image"]')?.getAttribute('content') ??
+    document.querySelector('meta[name="twitter:image"]')?.getAttribute('content') ??
+    Array.from(document.querySelectorAll('img'))
+      .find((img) => img.naturalWidth >= 200 && img.naturalHeight >= 200)
+      ?.getAttribute('src');
+
+  if (imageUrl) {
+    const resolveUrl = (url) => {
+      if (url.startsWith('http')) {
+        return url;
+      }
+
+      // Handle protocol-relative URLs
+      if (url.startsWith('//')) {
+        return (window.location.protocol || 'https') + url;
+      }
+
+      // Handle absolute paths
+      if (url.startsWith('/')) {
+        return window.location.origin + url;
+      }
+
+      // Handle relative paths
+      let path = window.location.pathname || '/';
+      path = path.substring(0, path.lastIndexOf('/'));
+
+      return window.location.origin + path + '/' + url;
+    };
+
+    urlParams.append('image', resolveUrl(imageUrl));
+  }
+
+  const windowWidth = 700;
+  const windowHeight = 800;
+  const leftPos = Math.floor((screen.width - windowWidth) / 2);
+  const topPos = Math.floor((screen.height - windowHeight) / 2);
+  const windowProps = {
+    width: windowWidth,
+    height: windowHeight,
+    left: leftPos,
+    top: topPos,
+    noopener: 0,
+    noreferrer: 0,
+    popup: 1,
+  };
+
+  window.open(
+    `<<BASE_PATH>>?${urlParams.toString()}`,
+    '_blank',
+    Object.entries(windowProps)
+      .map(([key, value]) => key + '=' + value.toString())
+      .join(',')
+  );
+};
+
 export const Bookmarklet = ({ onSuccess }: { onSuccess?: () => void }) => {
   const [copied, setCopied] = useState(false);
   const [isCodeShown, setIsCodeShown] = React.useState(false);
@@ -18,71 +85,6 @@ export const Bookmarklet = ({ onSuccess }: { onSuccess?: () => void }) => {
   const codeTextAreaRef = useRef<HTMLTextAreaElement>(null);
   const isMobile = useIsMobile();
   const defaultOpenTab = isMobile ? 'manual' : 'drag';
-
-  const bookmarkletFunction = () => {
-    const urlParams = new URLSearchParams();
-    urlParams.append('url', window.location.href);
-    urlParams.append('title', document.title);
-    const meta_description = document.querySelector('meta[name="description"]');
-    if (meta_description) {
-      urlParams.append('description', meta_description.getAttribute('content') || '');
-    }
-
-    const imageUrl =
-      document.querySelector('meta[property="og:image"]')?.getAttribute('content') ??
-      document.querySelector('meta[name="twitter:image"]')?.getAttribute('content') ??
-      Array.from(document.querySelectorAll('img'))
-        .find((img) => img.naturalWidth >= 200 && img.naturalHeight >= 200)
-        ?.getAttribute('src');
-
-    if (imageUrl) {
-      const resolveUrl = (url) => {
-        if (url.startsWith('http')) {
-          return url;
-        }
-
-        // Handle protocol-relative URLs
-        if (url.startsWith('//')) {
-          return (window.location.protocol || 'https') + url;
-        }
-
-        // Handle absolute paths
-        if (url.startsWith('/')) {
-          return window.location.origin + url;
-        }
-
-        // Handle relative paths
-        let path = window.location.pathname || '/';
-        path = path.substring(0, path.lastIndexOf('/'));
-
-        return window.location.origin + path + '/' + url;
-      };
-
-      urlParams.append('image', resolveUrl(imageUrl));
-    }
-
-    const windowWidth = 700;
-    const windowHeight = 800;
-    const leftPos = Math.floor((screen.width - windowWidth) / 2);
-    const topPos = Math.floor((screen.height - windowHeight) / 2);
-    const windowProps = {
-      width: windowWidth,
-      height: windowHeight,
-      left: leftPos,
-      top: topPos,
-      noopener: 0,
-      noreferrer: 0,
-      popup: 1,
-    };
-
-    window.open(
-      `<<BASE_PATH>>?${urlParams.toString()}`,
-      '_blank',
-      Object.entries(windowProps)
-        .map(([key, value]) => key + '=' + value.toString())
-        .join(',')
-    );
-  };
 
   const code = React.useMemo(() => {
     const basePath = window.location.origin + '/create-item';

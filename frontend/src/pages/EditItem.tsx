@@ -6,22 +6,25 @@ import { Spinner } from '@/components/ui/spinner.tsx';
 import { NotFound } from '@/layouts/NotFound.tsx';
 import { useParams, useSearchParams } from 'react-router-dom';
 
-export const EditItem = observer(() => {
+export const EditItem = () => {
+  const { itemID } = useParams();
+  return <EditBookmark key={itemID} itemID={Number(itemID)} />;
+};
+
+const EditBookmark = observer(({ itemID }: { itemID: number }) => {
   const store = useContext(StoreContext);
-  const params = useParams();
-  const itemID = Number(params.itemID);
   const [isLoading, setIsLoading] = useState(true);
   const [searchParams] = useSearchParams();
 
   useEffect(() => {
-    const loadData = async () => {
-      await Promise.all([store.fetchItems('id=' + itemID), store.fetchTags(), store.fetchFolders()]);
-      setIsLoading(false);
+    let active = true;
+    void Promise.all([store.fetchItems('id=' + itemID), store.fetchTags(), store.fetchFolders()]).then(() => {
+      if (active) setIsLoading(false);
+    });
+    return () => {
+      active = false;
     };
-
-    loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itemID]);
+  }, [itemID, store]);
 
   const item = useMemo(() => {
     return store.items.find((item) => item.id === itemID);

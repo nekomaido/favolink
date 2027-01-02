@@ -173,6 +173,7 @@ try {
   const meta = await api("metadata", { url });
   assert.equal(meta.title, "Fixture");
   assert.equal(meta.image, url + "test.png");
+  assert.equal(meta.favicon, url + "favicon.png");
   assert.equal(
     (await api("metadata", { url: url + "twitter" })).image,
     url + "twitter.png",
@@ -186,6 +187,11 @@ try {
     { ...meta, url, folder: child.id, tags: [label.id, otherLabel.id] },
     201,
   );
+  const faviconRes = await fetch(base + "/api/v1/favicons/" + saved.id, {
+    headers: { cookie },
+  });
+  assert.equal(faviconRes.status, 200);
+  assert.equal(faviconRes.headers.get("content-type"), "image/png");
   const autoEnriched = await api(
     "bookmarks",
     { url: url + "twitter", title: url + "twitter" },
@@ -193,6 +199,7 @@ try {
   );
   assert.equal(autoEnriched.title, "Fixture");
   assert.equal(autoEnriched.image, url + "twitter.png");
+  assert.equal(autoEnriched.favicon, url + "favicon.png");
   const customEnriched = await api(
     "bookmarks",
     { url: url + "first", title: "Custom title" },
@@ -291,20 +298,56 @@ try {
     assert.equal(r.headers.get("x-cache"), expected);
     assert.ok((await r.arrayBuffer()).byteLength);
   }
-  assert.equal((await api("storage")).count, 1);
-  await api(
+  assert.equal((await api("storage")).count, 2);
+  const { favicon: savedFavicon, ...legacyPayload } = saved;
+  const updated = await api(
     "bookmarks/" + saved.id,
-    { ...saved, title: "Updated" },
+    { ...legacyPayload, title: "Updated" },
     200,
     "PATCH",
   );
+  assert.equal(updated.favicon, savedFavicon);
   assert.equal((await api("bookmarks?q=updated")).total, 1);
+  const changedSite = await api(
+    "bookmarks/" + saved.id,
+    { ...legacyPayload, title: "Updated", url: "https://different-site.invalid/" },
+    200,
+    "PATCH",
+  );
+  assert.equal(changedSite.favicon, "");
   await api("bookmarks/bulk", { action: "delete", ids: [saved.id] });
   assert.equal((await api("bookmarks?q=updated")).total, 0);
   await api("auth/logout", {});
   await api("bookmarks", null, 401);
+  assert.deepEqual(await api("auth/login", { password: "short" }, 401), {
+    error: "Wrong password",
+  });
   await api("auth/login", user);
   assert.equal((await api("storage")).count, 0);
+  const legacyBookmarks = [];
+  for (const name of ["legacy-a", "legacy-b"]) {
+    const row = await api("bookmarks", { ...meta, url: url + name }, 201);
+    legacyBookmarks.push(row);
+    const cleared = await api("bookmarks/" + row.id, { ...row, favicon: "" }, 200, "PATCH");
+    assert.equal(cleared.favicon, "");
+  }
+  for (const [i, expected] of ["miss", "hit"].entries()) {
+    const response = await fetch(base + "/api/v1/favicons/" + legacyBookmarks[i].id, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-cache"), expected);
+    assert.ok((await response.arrayBuffer()).byteLength);
+  }
+  await api("bookmarks/bulk", { action: "delete", ids: [legacyBookmarks[0].id] });
+  const sharedIcon = await fetch(base + "/api/v1/favicons/" + legacyBookmarks[1].id, { headers: { cookie } });
+  assert.equal(sharedIcon.headers.get("x-cache"), "hit");
+  await sharedIcon.arrayBuffer();
+  await api("bookmarks/bulk", { action: "delete", ids: [legacyBookmarks[1].id] });
+  let cached = (await api("storage")).count;
+  for (let i = 0; cached && i < 20; i++) {
+    await wait(50);
+    cached = (await api("storage")).count;
+  }
+  assert.equal(cached, 0);
   console.log(
     container
       ? "Docker API, SQLite and image persistence passed"
@@ -739,36 +782,34 @@ try {
     const all = library.getByRole("button", { name: /All bookmarks/ });
     await page.getByTitle("Design", { exact: true }).click();
     await page.getByText("No items.").waitFor();
-    const toggleFolderSetting = async (name) => {
-      await library.getByLabel("Folder settings").click();
-      await page.getByRole("menuitemcheckbox", { name }).click();
+    const toggleShowSubfolders = async () => {
+      await page.getByRole("button", { name: "Layout", exact: true }).click();
+      await page.getByRole("menuitemcheckbox", { name: "Show subfolders" }).click();
       await page.getByRole("menu").waitFor({ state: "detached" });
       await library.waitFor();
     };
+    assert.equal(await library.getByLabel("Folder settings").count(), 0);
     const folderRows = library.locator("[data-folder-name]");
-    const folderNames = await folderRows.evaluateAll((rows) =>
-      rows.map((row) => row.title),
-    );
-    assert.deepEqual(await folderRows.allTextContents(), folderNames);
-    await toggleFolderSetting("Show counts");
     const countedRows = await folderRows.allTextContents();
     assert.ok(countedRows.includes("Design0"));
     assert.ok(countedRows.includes("Type1"));
-    await toggleFolderSetting("Show subfolders");
+    await toggleShowSubfolders();
     await findBookmark.waitFor();
+    await page
+      .locator("header")
+      .getByText("Including subfolders", { exact: true })
+      .waitFor();
+    assert.deepEqual(await folderRows.allTextContents(), countedRows);
+    await toggleShowSubfolders();
+    await page.getByText("No items.").waitFor();
     assert.equal(
       await page
         .locator("header")
-        .getByText(/Showing subfolders/)
+        .getByText("Including subfolders", { exact: true })
         .count(),
       0,
     );
     assert.deepEqual(await folderRows.allTextContents(), countedRows);
-    await toggleFolderSetting("Show subfolders");
-    await page.getByText("No items.").waitFor();
-    assert.deepEqual(await folderRows.allTextContents(), countedRows);
-    await toggleFolderSetting("Show counts");
-    assert.deepEqual(await folderRows.allTextContents(), folderNames);
     await library.getByTitle("Type", { exact: true }).click();
     await findBookmark.waitFor();
     const folderPath = page
@@ -1448,6 +1489,9 @@ try {
     await api("auth/login", user, 401);
     await api("auth/login", { ...user, password: "second-password" });
     console.log("Chrome desktop and mobile checks passed");
+    await page.close();
+    const { testOverviewAndAppearance } = await import("./overview-appearance.mjs");
+    await testOverviewAndAppearance({ browser, base, api, cookie });
   }
   const beforeReset = await api("bookmarks");
   const recovered = { password: "new-test-password" };

@@ -20,6 +20,7 @@ import { Sorter } from '../components/Table/Controls/Sorter.tsx';
 import { Pagination } from '../components/Table/Controls/Pagination.tsx';
 import { CardsLayout } from '../components/Table/Layouts/CardsLayout.tsx';
 import { PreviewImage } from '@/components/Table/Fields/PreviewImage.tsx';
+import { BookmarkFavicon } from '@/components/Table/Fields/BookmarkFavicon.tsx';
 import { ItemType, LayoutType } from '@/lib/types.ts';
 import { ItemsActions } from '@/components/Table/Fields/ItemActions.tsx';
 import Loading from '@/layouts/Loading.tsx';
@@ -36,6 +37,7 @@ import { ListLayout } from '@/components/Table/Layouts/ListLayout.tsx';
 import { LayoutSelector } from '@/components/Table/Controls/LayoutSelector.tsx';
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -61,8 +63,8 @@ const columns: ColumnDef<ItemType>[] = [
     enableSorting: false,
     enableHiding: true,
     cell: ({ row }) => {
-      const imageURL = row.getValue('image') as string;
-      return imageURL && <PreviewImage imageUrl={imageURL} item={row.original} inline />;
+      const imageURL = (row.getValue('image') as string) || '';
+      return <PreviewImage imageUrl={imageURL} item={row.original} inline />;
     },
   },
   {
@@ -73,7 +75,12 @@ const columns: ColumnDef<ItemType>[] = [
     meta: { class: 'min-w-xs' },
     cell: ({ row }) => {
       const value = row.getValue('title') as string;
-      return <span title={value}>{value}</span>;
+      return (
+        <span className="inline-flex items-center gap-2">
+          <BookmarkFavicon item={row.original} className="size-4 rounded-xs" />
+          <span title={value}>{value}</span>
+        </span>
+      );
     },
   },
   {
@@ -149,8 +156,12 @@ const columns: ColumnDef<ItemType>[] = [
   },
 ];
 
+const emptyItems: ItemType[] = [];
+
 const Table: React.FC = observer(() => {
   const store = React.useContext(StoreContext);
+  const isLibraryQuery = store.query !== null;
+  const loaded = isLibraryQuery && store.loaded;
 
   const { searchParams, setUrlState } = useUrlState();
   const pageIndexParam = useMemo(() => Number(searchParams.get('page') ?? 1) - 1, [searchParams]);
@@ -163,9 +174,9 @@ const Table: React.FC = observer(() => {
   const [selecting, setSelecting] = useState(false);
   const [rowSelection, setRowSelection] = React.useState({});
   const marquee = useBookmarkMarquee(rowSelection, selecting, setRowSelection, setSelecting);
-  const [layout, setLayout] = useState<LayoutType>(getSavedLayoutPreference());
+  const [layout, setLayout] = useState<LayoutType>(getSavedLayoutPreference);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(
-    getSavedLayoutColumnVisibilityPreference(layout)
+    () => getSavedLayoutColumnVisibilityPreference(layout)
   );
   const [pagination, setPagination] = useState({
     pageIndex: pageIndexParam,
@@ -346,9 +357,9 @@ const Table: React.FC = observer(() => {
     manualFiltering: true,
     manualPagination: true,
     manualSorting: true,
-    rowCount: store.total,
+    rowCount: isLibraryQuery ? store.total : 0,
     getRowId: (row) => String(row.id),
-    data: store.items,
+    data: isLibraryQuery ? store.items : emptyItems,
     columns,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -385,14 +396,14 @@ const Table: React.FC = observer(() => {
 
   useEffect(() => {
     if (
-      store.loaded &&
+      loaded &&
       table.getState().pagination.pageIndex > 0 &&
       table.getState().pagination.pageIndex >= table.getPageCount()
     ) {
       table.lastPage();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table.getPageCount(), store.loaded]);
+  }, [table.getPageCount(), loaded]);
 
   const updateSorting = (columnId: string, isDesc: boolean, skipURLUpdate: boolean = false) => {
     setSorting([
@@ -506,6 +517,13 @@ const Table: React.FC = observer(() => {
                 <LayoutSelector layout={layout} onChange={updateLayout} />
               </div>
               <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                checked={store.prefStore.includeSubfolderItems}
+                onCheckedChange={store.prefStore.setIncludeSubfolderItems}
+              >
+                Show subfolders
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuSeparator />
               <DropdownMenuLabel>Visible fields</DropdownMenuLabel>
               <FieldToggler columns={visibilityToggleColumns} onChange={updateColumnVisibility} />
             </DropdownMenuContent>
@@ -563,12 +581,13 @@ export const ItemList = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   useEffect(() => {
-    const loadData = async () => {
-      await Promise.all([store.fetchTags(), store.fetchFolders()]);
-      setIsLoading(false);
+    let active = true;
+    void Promise.all([store.fetchTags(), store.fetchFolders()]).then(() => {
+      if (active) setIsLoading(false);
+    });
+    return () => {
+      active = false;
     };
-
-    loadData();
   }, [store]);
 
   if (isLoading) {

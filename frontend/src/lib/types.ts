@@ -28,6 +28,7 @@ export const ItemSchema = z.object({
   description: z.string().optional(),
   comments: z.string().optional(),
   image: UrlSchema.optional().or(z.literal('')),
+  favicon: UrlSchema.optional().or(z.literal('')),
   folder: z.number().int().positive().nullable().optional(),
   tags: z.array(tagChoice).max(50, 'Select up to 50 tags.').optional(),
   created_at: z.any().optional(),
@@ -35,6 +36,11 @@ export const ItemSchema = z.object({
 });
 
 export type ItemDraft = z.infer<typeof ItemSchema>;
-export type ItemType = Omit<ItemDraft, 'tags'> & { tags: number[]; archived?: boolean };
+export type ItemType = Omit<ItemDraft, 'tags'> & {
+  tags: number[];
+  archived?: boolean;
+  created?: number;
+  updated?: number;
+};
 
 export type LayoutType = 'table' | 'cards' | 'list';

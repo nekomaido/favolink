@@ -74,13 +74,16 @@ export const FolderDialog = observer(
       e.stopPropagation();
       if (busy) return;
       setBusy(true);
-      if (deleting) {
-        if (await store.deleteFolder(folder.id)) onClose();
-      } else {
-        const saved = await store.saveFolder({ title: folder.title, parent }, folder.id);
-        if (saved) onClose(saved);
+      try {
+        if (deleting) {
+          if (await store.deleteFolder(folder.id)) onClose();
+        } else {
+          const saved = await store.saveFolder({ title: folder.title, parent }, folder.id);
+          if (saved) onClose(saved);
+        }
+      } finally {
+        setBusy(false);
       }
-      setBusy(false);
     };
     const focusProps = useDialogFocus();
     return (

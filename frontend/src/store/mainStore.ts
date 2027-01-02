@@ -1,5 +1,5 @@
-import { makeAutoObservable } from 'mobx';
-import { toast } from 'sonner';
+import { makeAutoObservable, runInAction } from 'mobx';
+import { toast, type ExternalToast } from 'sonner';
 import { api, client } from '../../../src/api';
 import { importData, exportData } from '../../../src/transfer';
 import { resolveTagIds } from '../../../src/tags';
@@ -12,11 +12,11 @@ const display = (b: Item): ItemType => ({
 });
 const payload = (b: ItemType) => ({ ...b, notes: b.comments || '' });
 const draftPayload = async (b: ItemDraft) => payload({ ...b, tags: await resolveTagIds(b.tags ?? []) });
-async function attempt<T>(job: () => Promise<T>) {
+async function attempt<T>(job: () => Promise<T>, errorToast?: ExternalToast) {
   try {
     return await job();
   } catch (e) {
-    toast.error(e instanceof Error ? e.message : String(e));
+    toast.error(e instanceof Error ? e.message : String(e), errorToast);
     return null;
   }
 }
@@ -117,8 +117,11 @@ class MainStore {
     byTag: {} as Record<number, number>,
     byFolder: {} as Record<number, number>,
   };
-  query = '';
+  // A null query loads the full library for Overview.
+  query: string | null = '';
   loaded = false;
+  loadingBookmarks = false;
+  bookmarkLoadError = '';
   generation = 0;
   fetchTags = () =>
     attempt(async () => {
@@ -129,20 +132,50 @@ class MainStore {
     attempt(async () => {
       this.folders = await api<Folder[]>('folders');
     });
-  fetchItems = (query = this.query) =>
-    attempt(async () => {
-      this.query = query;
-      const request = ++this.generation;
-      const page = await client.fetchQuery({
-        queryKey: ['page', query],
-        staleTime: 0,
-        queryFn: () => api<{ items: Item[]; total: number }>('bookmarks?' + query),
+  fetchItems = async (query = this.query) => {
+    const request = ++this.generation;
+    if ((query === null) !== (this.query === null)) {
+      this.loaded = false;
+      this.total = 0;
+      this.bookmarkLoadError = '';
+      this.setItems([]);
+    }
+    this.query = query;
+    this.loadingBookmarks = true;
+    try {
+      const page = query === null
+        ? await this.fetchOverviewItems(request)
+        : await client.fetchQuery({
+            queryKey: ['page', query],
+            staleTime: 0,
+            queryFn: () => api<{ items: Item[]; total: number }>('bookmarks?' + query),
+          });
+      if (!page || request !== this.generation) return;
+      runInAction(() => {
+        this.loaded = true;
+        this.bookmarkLoadError = '';
+        this.total = page.total;
+        this.setItems(page.items.map(display));
       });
+    } catch (error) {
       if (request !== this.generation) return;
-      this.loaded = true;
-      this.total = page.total;
-      this.setItems(page.items.map(display));
-    });
+      const message = error instanceof Error ? error.message : String(error);
+      if (query === null) runInAction(() => { this.bookmarkLoadError = message; });
+      else toast.error(message);
+    } finally {
+      if (request === this.generation) runInAction(() => { this.loadingBookmarks = false; });
+    }
+  };
+  private async fetchOverviewItems(request: number) {
+    const items: Item[] = [];
+    while (request === this.generation) {
+      const page = await api<{ items: Item[]; total: number }>(
+        'bookmarks?scope=all&sort=newest&limit=100&offset=' + items.length
+      );
+      items.push(...page.items);
+      if (!page.items.length || items.length >= page.total) return { items, total: items.length };
+    }
+  }
   fetchCounts = () =>
     attempt(async () => {
       this.counts = await api<typeof this.counts>('counts');
@@ -204,32 +237,51 @@ class MainStore {
       await api('folders/' + id, {}, 'DELETE');
       return this.reload();
     });
-  archiveItems = (ids: number[], restore = false) =>
-    attempt(async () => {
-      await api('bookmarks/bulk', { action: restore ? 'restore' : 'archive', ids });
-      await Promise.all([this.fetchItems(), this.fetchCounts()]);
-      toast.success(restore ? 'Restored to library' : 'Archived');
-      return true;
+  private changeBookmarks = (change: () => Promise<void>) =>
+    attempt(
+      async () => {
+        try {
+          await change();
+        } finally {
+          await this.reload();
+        }
+        return true;
+      },
+      { position: 'top-center' }
+    );
+  private bulkBookmarks = (action: 'archive' | 'restore' | 'move' | 'delete', ids: number[], folder?: number | null) =>
+    this.changeBookmarks(async () => {
+      let completed = 0;
+      try {
+        while (completed < ids.length) {
+          const batch = ids.slice(completed, completed + 100);
+          await api('bookmarks/bulk', { action, ids: batch, folder });
+          completed += batch.length;
+        }
+      } catch (error) {
+        if (!completed) throw error;
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`Updated ${completed} of ${ids.length} bookmarks. ${message}`, { cause: error });
+      }
     });
-  moveItems = (ids: number[], folder: number | null) =>
-    attempt(async () => {
-      await api('bookmarks/bulk', { action: 'move', ids, folder });
-      await Promise.all([this.fetchItems(), this.fetchCounts()]);
-      toast.success('Moved to ' + (this.folderPaths.get(folder) ?? 'Unorganized'));
-      return true;
-    });
-  deleteItems = (ids: number[]) =>
-    attempt(async () => {
-      await api('bookmarks/bulk', { ids, action: 'delete' });
-      return this.reload();
-    });
+  archiveItems = async (ids: number[], restore = false) => {
+    const result = await this.bulkBookmarks(restore ? 'restore' : 'archive', ids);
+    if (result) toast.success(restore ? 'Restored to library' : 'Archived');
+    return result;
+  };
+  moveItems = async (ids: number[], folder: number | null) => {
+    const result = await this.bulkBookmarks('move', ids, folder);
+    if (result) toast.success('Moved to ' + (this.folderPaths.get(folder) ?? 'Unorganized'));
+    return result;
+  };
+  deleteItems = (ids: number[]) => this.bulkBookmarks('delete', ids);
   refetchItemsMetadata = (ids: number[]) =>
-    attempt(async () => {
-      for (const b of this.items.filter((b) => ids.includes(b.id))) {
-        const data = await api<Pick<Item, 'title' | 'image' | 'description'>>('metadata', { url: b.url });
+    this.changeBookmarks(async () => {
+      const selected = new Set(ids);
+      for (const b of this.items.filter((b) => selected.has(b.id))) {
+        const data = await api<Pick<Item, 'title' | 'image' | 'description' | 'favicon'>>('metadata', { url: b.url });
         await api('bookmarks/' + b.id, { ...payload(b), ...data, title: data.title || b.title }, 'PATCH');
       }
-      return this.reload();
     });
   updateItemsTags = ({
     itemIds,
@@ -240,19 +292,20 @@ class MainStore {
     newSelectedTagsAll: TagChoice[];
     newSelectedTagsSome: number[];
   }) =>
-    attempt(async () => {
+    this.changeBookmarks(async () => {
       const common = await resolveTagIds(newSelectedTagsAll);
+      const selected = new Set(itemIds);
+      const partial = new Set(newSelectedTagsSome);
       const updates = this.items
-        .filter((b) => itemIds.includes(b.id))
+        .filter((b) => selected.has(b.id))
         .map((b) => ({
           b,
-          tags: [...new Set([...common, ...b.tags.filter((t) => newSelectedTagsSome.includes(t))])],
+          tags: [...new Set([...common, ...b.tags.filter((t) => partial.has(t))])],
         }));
       if (updates.some(({ tags }) => tags.length > 50)) throw new Error('A bookmark can have up to 50 tags.');
       for (const { b, tags } of updates) {
         await api('bookmarks/' + b.id, { ...payload(b), tags }, 'PATCH');
       }
-      return this.reload();
     });
   createItem = (data: ItemDraft, skip = false) =>
     attempt(async () => {
@@ -263,22 +316,21 @@ class MainStore {
   updateItem = (data: ItemDraft, id: number, refreshImage: boolean) =>
     attempt(async () => {
       await api('bookmarks/' + id, await draftPayload(data), 'PATCH');
-      if (refreshImage && data.image) await api('images/' + id, {}, 'DELETE');
+      if (refreshImage && (data.image || data.favicon)) await api('images/' + id, {}, 'DELETE');
       return this.reload();
     });
   checkSession = async () => {
     const me = await attempt(() => api<{ authenticated: boolean; setup: boolean }>('auth/me'));
     this.setAuthState(me?.setup ? 'setup' : me?.authenticated ? 'authenticated' : 'locked');
   };
-  authenticate = (action: 'login' | 'setup' | 'change', values: LoginType) =>
-    attempt(async () => {
-      await api('auth/' + action, values);
-      this.setAuthState('authenticated');
-      return true;
-    });
-  setupPassword = (values: NewPasswordType) => this.authenticate('setup', values);
+  private authenticate = async (action: 'login' | 'setup' | 'change', values: LoginType) => {
+    await api('auth/' + action, values);
+    this.setAuthState('authenticated');
+    return true;
+  };
+  setupPassword = (values: NewPasswordType) => attempt(() => this.authenticate('setup', values));
   login = (values: LoginType) => this.authenticate('login', values);
-  updatePassword = (values: NewPasswordType & { current: string }) => this.authenticate('change', values);
+  updatePassword = (values: NewPasswordType & { current: string }) => attempt(() => this.authenticate('change', values));
   logOut = () =>
     attempt(async () => {
       await api('auth/logout', {});
@@ -296,7 +348,9 @@ class MainStore {
   exportBookmarks = (format: string) =>
     attempt(async () => exportData(await api<Tag[]>('tags'), await api<Folder[]>('folders'), format));
   fetchUrlMetadata = (url: string) =>
-    attempt(async () => ({ data: await api<Pick<Item, 'title' | 'description' | 'image'>>('metadata', { url }) }));
+    attempt(async () => ({
+      data: await api<Pick<Item, 'title' | 'description' | 'image' | 'favicon'>>('metadata', { url }),
+    }));
 }
 
 export const mainStore = new MainStore(preferencesStore);

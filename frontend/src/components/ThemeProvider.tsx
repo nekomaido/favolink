@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 export type Theme = 'dark' | 'light' | 'system';
 
@@ -43,13 +43,11 @@ export function ThemeProvider({ children, defaultTheme, storageKey, ...props }: 
     apply(theme === 'dark');
   }, [theme]);
 
-  const value = {
-    theme,
-    setTheme: (theme: Theme) => {
-      localStorage.setItem(storageKey, theme);
-      setTheme(theme);
-    },
-  };
+  const updateTheme = useCallback((theme: Theme) => {
+    localStorage.setItem(storageKey, theme);
+    setTheme(theme);
+  }, [storageKey]);
+  const value = useMemo(() => ({ theme, setTheme: updateTheme }), [theme, updateTheme]);
 
   return (
     <ThemeProviderContext.Provider {...props} value={value}>

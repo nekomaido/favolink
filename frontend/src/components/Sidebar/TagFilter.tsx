@@ -27,6 +27,7 @@ export const TagFilter = observer(() => {
     if (saved) setEdit(saved.id);
   };
   const active = tags.length > 0 || untagged;
+  const selectedTags = new Set(tags);
   const itemClass =
     'inline-flex max-w-full items-center gap-1.5 rounded-full border bg-sidebar px-2.5 py-1 text-xs hover:bg-sidebar-accent aria-pressed:bg-sidebar-primary aria-pressed:text-sidebar-primary-foreground disabled:opacity-50';
   return (
@@ -66,8 +67,8 @@ export const TagFilter = observer(() => {
                 onEdit={() => setEdit(t.id)}
                 onClose={() => setEdit(null)}
                 onSave={(title) => store.renameTag(t.id, title)}
-                pressed={tags.includes(t.id)}
-                disabled={tags.length >= 50 && !tags.includes(t.id)}
+                pressed={selectedTags.has(t.id)}
+                disabled={tags.length >= 50 && !selectedTags.has(t.id)}
                 className={itemClass}
                 icon={null}
                 count={<span className="tabular-nums opacity-65">{store.counts.byTag[t.id] ?? 0}</span>}
@@ -101,7 +102,7 @@ export const TagFilter = observer(() => {
           description="This removes the tag from all bookmarks. Your bookmarks will stay in your library."
           action="Delete tag"
           onConfirm={async () => {
-            if ((await store.onDeleteTag(deleting)) && tags.includes(deleting)) toggleTag(deleting);
+            if ((await store.onDeleteTag(deleting)) && selectedTags.has(deleting)) toggleTag(deleting);
           }}
         />
       )}

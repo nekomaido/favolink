@@ -28,11 +28,34 @@ function readPage() {
       }
     } catch {}
   }
+  let favicon = "";
+  const linkHref = (selector: string) =>
+    document.querySelector<HTMLLinkElement>(selector)?.getAttribute("href");
+  for (const candidate of [
+    linkHref('link[rel~="apple-touch-icon"][href]'),
+    linkHref('link[rel~="icon"][href]'),
+    "/favicon.ico",
+  ]) {
+    if (!candidate?.trim()) continue;
+    try {
+      const url = new URL(candidate, document.baseURI);
+      if (
+        /^https?:$/.test(url.protocol) &&
+        !url.username &&
+        !url.password &&
+        url.href.length <= 4096
+      ) {
+        favicon = url.href;
+        break;
+      }
+    } catch {}
+  }
   return {
     url: location.href,
     title: content("og:title") || document.title,
     description: content("og:description") || content("description") || "",
     image,
+    favicon,
   };
 }
 // Executed in the active tab's isolated world. Do not reference module variables.
@@ -157,6 +180,7 @@ async function capture(tab: chrome.tabs.Tab) {
       title: (page?.title?.trim() || tab.title || url.hostname).slice(0, 500),
       description: (page?.description || "").slice(0, 4000),
       image: page?.image || "",
+      favicon: page?.favicon || "",
     };
     const editor = () =>
       chrome.windows.create({

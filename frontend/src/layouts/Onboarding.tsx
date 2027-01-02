@@ -1,6 +1,6 @@
 import React from 'react';
 import { Check } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 interface SetupWrapperProps extends React.ComponentProps<'div'> {
   currentStepIndex: number;
@@ -14,36 +14,23 @@ const steps = [
 ];
 
 export const Onboarding = ({ currentStepIndex, children }: SetupWrapperProps) => {
-  const navigate = useNavigate();
-
   return (
     <div className="flex min-h-svh w-full items-start justify-center px-3 py-16 text-left">
       <div className={`setup-wrapper flex w-full flex-col items-stretch gap-4 md:w-3xl`}>
-        <nav className="mb-8 w-full">
+        <nav aria-label="Setup progress" className="mb-8 w-full">
           <div className="flex w-full items-center justify-between">
-            {steps.map((step, index) => (
-              <React.Fragment key={index}>
-                <div
-                  className={`flex flex-col items-center transition-all duration-200 ${
-                    currentStepIndex > index && index > 0
-                      ? 'cursor-pointer'
-                      : currentStepIndex >= index
-                        ? 'cursor-default'
-                        : 'cursor-default opacity-50'
-                  }`}
-                  onClick={() => currentStepIndex > index && index > 0 && navigate(step.url)}
-                >
+            {steps.map((step, index) => {
+              const completed = index < currentStepIndex;
+              const current = index === currentStepIndex;
+              const label = (
+                <>
                   <div
                     className={`mb-2 flex h-8 w-8 items-center justify-center rounded-full ${
-                      currentStepIndex > index
-                        ? 'bg-primary text-secondary'
-                        : currentStepIndex === index
-                          ? 'bg-primary text-secondary'
-                          : 'bg-gray-200 text-gray-500'
+                      completed || current ? 'bg-primary text-secondary' : 'bg-gray-200 text-gray-500'
                     }`}
                   >
-                    {currentStepIndex > index ? (
-                      <Check className="h-4 w-4" />
+                    {completed ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
                     ) : (
                       <span className="text-sm font-medium">{index + 1}</span>
                     )}
@@ -51,12 +38,25 @@ export const Onboarding = ({ currentStepIndex, children }: SetupWrapperProps) =>
                   <div className="text-center">
                     <div className="text-sm font-medium">{step.title}</div>
                   </div>
-                </div>
-                {index < steps.length - 1 && (
-                  <div className={`mx-4 h-px flex-1 ${currentStepIndex > index ? 'bg-primary' : 'bg-gray-200'}`} />
-                )}
-              </React.Fragment>
-            ))}
+                </>
+              );
+              return (
+                <React.Fragment key={step.url}>
+                  {completed && index > 0 ? (
+                    <Link to={step.url} className="focus-visible:ring-ring flex flex-col items-center rounded-md focus-visible:ring-2">
+                      {label}
+                    </Link>
+                  ) : (
+                    <div aria-current={current ? 'step' : undefined} className={`flex flex-col items-center ${index > currentStepIndex ? 'opacity-50' : ''}`}>
+                      {label}
+                    </div>
+                  )}
+                  {index < steps.length - 1 && (
+                    <div className={`mx-4 h-px flex-1 ${completed ? 'bg-primary' : 'bg-gray-200'}`} />
+                  )}
+                </React.Fragment>
+              );
+            })}
           </div>
         </nav>
         {children}

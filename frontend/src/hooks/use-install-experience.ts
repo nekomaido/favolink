@@ -3,7 +3,7 @@ import { detectInstallEnvironment, isStandaloneMode, type InstallEnvironment } f
 
 export function useInstallExperience() {
   const [environment, setEnvironment] = React.useState<InstallEnvironment>(() => detectInstallEnvironment());
-  const [isStandalone, setIsStandalone] = React.useState(isStandaloneMode());
+  const [isStandalone, setIsStandalone] = React.useState(isStandaloneMode);
 
   React.useEffect(() => {
     const syncEnvironment = () => {

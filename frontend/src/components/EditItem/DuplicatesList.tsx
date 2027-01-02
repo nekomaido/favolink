@@ -9,7 +9,7 @@ import { UrlSchema } from '@/lib/types.ts';
 import { PreviewImage } from '@/components/Table/Fields/PreviewImage.tsx';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button.tsx';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { observer } from 'mobx-react-lite';
 import { Card, CardContent } from '@/components/ui/card.tsx';
 import { useUrlState } from '@/hooks/useUrlState.ts';
@@ -91,12 +91,9 @@ export const DuplicatesList = observer(({ url }: { url: string }) => {
     if (urlDomain === '') {
       return [];
     }
-    return items.filter((item) => item.domain === urlDomain && !exactMatches.includes(item));
+    const exact = new Set(exactMatches);
+    return items.filter((item) => item.domain === urlDomain && !exact.has(item));
   }, [items, validUrl, exactMatches]);
-
-  const openItem = (itemID: number) => {
-    navigate(`/edit-item/${itemID}?show-back=1`);
-  };
 
   const onOpenChange = (isOpen: boolean) => {
     startTransition(() => {
@@ -120,13 +117,7 @@ export const DuplicatesList = observer(({ url }: { url: string }) => {
 
     return (
       <Item variant="outline" size="sm" className="bookmark_item flex-nowrap" asChild key={item.id}>
-        <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            openItem(item.id);
-          }}
-        >
+        <Link to={`/edit-item/${item.id}?show-back=1`}>
           <ItemMedia>
             {item.image === '' ? (
               <div
@@ -155,7 +146,7 @@ export const DuplicatesList = observer(({ url }: { url: string }) => {
           <ItemActions>
             <ChevronRightIcon className="size-4" />
           </ItemActions>
-        </a>
+        </Link>
       </Item>
     );
   };

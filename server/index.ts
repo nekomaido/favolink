@@ -15,7 +15,7 @@ import {
   type Folder,
   type Item,
 } from "../shared";
-import { cacheRoutes, fetchMetadata, forget } from "./media";
+import { cacheRoutes, faviconUrl, fetchMetadata, forget } from "./media";
 cacheRoutes();
 const tags = sqliteTable("tags", {
   id: integer().primaryKey(),
@@ -29,6 +29,64 @@ const folders = sqliteTable("folders", {
 app.get("/tags", async (c) =>
   c.json(await drizzle(c.env.DB).select().from(tags).orderBy(tags.title)),
 );
+const brandingLogo = z
+  .string()
+  .trim()
+  .max(200_000)
+  .refine(
+    (s) =>
+      s === "" ||
+      /^data:image\/(png|jpeg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=]+$/.test(
+        s,
+      ),
+    "Upload a valid image file",
+  );
+app.patch("/branding", async (c) => {
+  const { name, logo } = z
+    .object({
+      name: z.string().trim().max(40).optional(),
+      logo: brandingLogo.optional(),
+    })
+    .parse(await c.req.json());
+  const db = c.env.DB;
+  const version = String(Date.now());
+  const ops: D1PreparedStatement[] = [];
+  if (name !== undefined) {
+    ops.push(
+      name
+        ? db
+            .prepare("INSERT OR REPLACE INTO app_settings(key,value) VALUES('app_name',?)")
+            .bind(name)
+        : db.prepare("DELETE FROM app_settings WHERE key='app_name'"),
+    );
+  }
+  if (logo !== undefined) {
+    ops.push(
+      logo
+        ? db
+            .prepare("INSERT OR REPLACE INTO app_settings(key,value) VALUES('app_logo',?)")
+            .bind(logo)
+        : db.prepare("DELETE FROM app_settings WHERE key='app_logo'"),
+      logo
+        ? db
+            .prepare("INSERT OR REPLACE INTO app_settings(key,value) VALUES('app_logo_v',?)")
+            .bind(version)
+        : db.prepare("DELETE FROM app_settings WHERE key='app_logo_v'"),
+    );
+  }
+  if (ops.length) await db.batch(ops);
+  const current = await db
+    .prepare(
+      "SELECT key,value FROM app_settings WHERE key IN ('app_name','app_logo','app_logo_v')",
+    )
+    .all<{ key: string; value: string }>();
+  const map = Object.fromEntries(current.results.map((r) => [r.key, r.value]));
+  return c.json({
+    name: map.app_name || "",
+    hasLogo: Boolean(map.app_logo),
+    version: map.app_logo_v || "",
+  });
+});
 app.post("/tags", async (c) =>
   c.json(
     (
@@ -278,7 +336,7 @@ app.get("/bookmarks", async (c) => {
     db.prepare("SELECT count(*) total" + clause).bind(...args),
     db
       .prepare(
-        "SELECT b.*,b.id IN (SELECT bookmark FROM archived) archived,(SELECT json_group_array(tag) FROM links WHERE bookmark=b.id) tags" +
+        "SELECT b.*,coalesce((SELECT favicon FROM bookmark_favicons WHERE bookmark=b.id),'') favicon,b.id IN (SELECT bookmark FROM archived) archived,(SELECT json_group_array(tag) FROM links WHERE bookmark=b.id) tags" +
           clause +
           " ORDER BY " +
           sorts[sort] +
@@ -295,9 +353,16 @@ app.get("/bookmarks", async (c) => {
     })),
   });
 });
-function statements(db: D1Database, b: z.infer<typeof bookmark>, key?: number) {
+function statements(
+  db: D1Database,
+  b: z.infer<typeof bookmark>,
+  key?: number,
+  keepFavicon = false,
+) {
   const now = Date.now(),
     values = [b.url, b.title, b.description, b.notes, b.image, b.folder, now];
+  const lookupColumn = key ? "id" : "url";
+  const lookupValue = key ?? b.url;
   const ops = key
     ? [
         db
@@ -314,6 +379,27 @@ function statements(db: D1Database, b: z.infer<typeof bookmark>, key?: number) {
           )
           .bind(...values, now),
       ];
+  if (key && keepFavicon) {
+    // Older clients omit the favicon. Keep it as long as the site stays the same.
+    const origin = new URL("/", b.url).href;
+    ops.unshift(
+      db
+        .prepare(
+          "DELETE FROM bookmark_favicons WHERE bookmark=? AND (SELECT substr(url,1,?) FROM bookmarks WHERE id=?)<>?",
+        )
+        .bind(key, origin.length, key, origin),
+    );
+  } else if (b.favicon) {
+    ops.push(
+      db
+        .prepare(
+          `INSERT OR REPLACE INTO bookmark_favicons(bookmark,favicon) SELECT id,? FROM bookmarks WHERE ${lookupColumn}=?`,
+        )
+        .bind(b.favicon, lookupValue),
+    );
+  } else if (key) {
+    ops.push(db.prepare("DELETE FROM bookmark_favicons WHERE bookmark=?").bind(key));
+  }
   if (!key && b.archived)
     ops.push(
       db
@@ -324,16 +410,16 @@ function statements(db: D1Database, b: z.infer<typeof bookmark>, key?: number) {
     ops.push(
       db
         .prepare(
-          "INSERT INTO links SELECT bookmarks.id,value FROM bookmarks,json_each(?) WHERE bookmarks.url=?",
+          `INSERT INTO links SELECT bookmarks.id,value FROM bookmarks,json_each(?) WHERE bookmarks.${lookupColumn}=?`,
         )
-        .bind(JSON.stringify([...new Set(b.tags)]), b.url),
+        .bind(JSON.stringify([...new Set(b.tags)]), lookupValue),
     );
   return ops;
 }
 app.post("/bookmarks", async (c) => {
   let b = bookmark.parse(await c.req.json());
   const db = c.env.DB;
-  if (!b.image || !b.description || b.title === b.url) {
+  if (!b.image || !b.description || !b.favicon || b.title === b.url) {
     const exists = await db
       .prepare("SELECT 1 FROM bookmarks WHERE url=?")
       .bind(b.url)
@@ -350,6 +436,7 @@ app.post("/bookmarks", async (c) => {
           title: b.title === b.url && meta.title ? meta.title : b.title,
           description: b.description || meta.description,
           image: b.image || meta.image,
+          favicon: b.favicon || meta.favicon,
         };
       } catch {
         // Save the bookmark even if the target site is unreachable or blocks previews.
@@ -359,18 +446,32 @@ app.post("/bookmarks", async (c) => {
   const [r] = await db.batch<{ id: number }>(statements(db, b));
   return c.json({ ...b, id: r.results[0].id }, 201);
 });
+type BookmarkMedia = Pick<Item, "url" | "image" | "favicon">;
+const bookmarkMedia =
+  "SELECT b.url,b.image,coalesce(f.favicon,'') favicon FROM bookmarks b LEFT JOIN bookmark_favicons f ON f.bookmark=b.id";
 app.patch("/bookmarks/:id", async (c) => {
   const db = c.env.DB,
-    key = id.parse(+c.req.param("id")),
-    b = bookmark.parse(await c.req.json());
-  const old = await db
-    .prepare("select image from bookmarks where id=?")
-    .bind(key)
-    .first<Item>();
+    key = id.parse(+c.req.param("id"));
+  const input = await c.req.json<Record<string, unknown>>();
+  const b = bookmark.parse(input);
+  const read = db.prepare(bookmarkMedia + " WHERE b.id=?").bind(key);
+  const result = await db.batch<BookmarkMedia>([
+    read,
+    ...statements(db, b, key, !Object.hasOwn(input, "favicon")),
+    read,
+  ]);
+  const old = result[0].results[0];
   if (!old) return c.json({ error: "Missing bookmark" }, 404);
-  await db.batch(statements(db, b, key));
-  if (old.image !== b.image) c.executionCtx.waitUntil(forget(c.env, old.image));
-  return c.json({ ...b, id: key });
+  const { favicon } = result.at(-1)!.results[0];
+  const oldIcon = faviconUrl(old.url, old.favicon);
+  const stale = new Set([
+    old.image !== b.image ? old.image : "",
+    oldIcon !== faviconUrl(b.url, favicon) ? oldIcon : "",
+  ]);
+  stale.delete("");
+  if (stale.size)
+    c.executionCtx.waitUntil(Promise.all([...stale].map((u) => forget(c.env, u))));
+  return c.json({ ...b, favicon, id: key });
 });
 app.post("/bookmarks/bulk", async (c) => {
   const { ids, action, tag, folder } = z
@@ -407,18 +508,18 @@ app.post("/bookmarks/bulk", async (c) => {
       restore,
     ]);
   } else if (action === "delete") {
-    const rows = await db
-      .prepare(
-        "DELETE FROM bookmarks WHERE id IN (SELECT value FROM json_each(?)) RETURNING image",
-      )
-      .bind(params)
-      .all<{ image: string }>();
+    const [rows] = await db.batch<BookmarkMedia>([
+      db
+        .prepare(bookmarkMedia + " WHERE b.id IN (SELECT value FROM json_each(?))")
+        .bind(params),
+      db
+        .prepare("DELETE FROM bookmarks WHERE id IN (SELECT value FROM json_each(?))")
+        .bind(params),
+    ]);
+    const urls = new Set(rows.results.flatMap((row) => [row.image, faviconUrl(row.url, row.favicon)]));
+    urls.delete("");
     c.executionCtx.waitUntil(
-      Promise.all(
-        [...new Set(rows.results.map((r) => r.image))].map((url) =>
-          forget(c.env, url),
-        ),
-      ),
+      Promise.all([...urls].map((url) => forget(c.env, url))),
     );
   } else
     await db

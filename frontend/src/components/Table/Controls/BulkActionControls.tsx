@@ -136,6 +136,7 @@ export const BulkActionControls = observer(({ table, onClose }: { table: Table<I
             </PopoverContent>
           </Popover>
           <BulkTagSelect
+            itemIds={selectedItemIds}
             selectedTagsAll={selectedTagsAll}
             selectedTagsSome={selectedTagsSome}
             onSubmit={updateTagsSelected}

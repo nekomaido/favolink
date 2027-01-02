@@ -6,8 +6,8 @@ import { X } from 'lucide-react';
 
 import { observer } from 'mobx-react-lite';
 import { SettingsButton } from './SettingsButton.tsx';
+import { OverviewButton } from './OverviewButton.tsx';
 import { Logo } from '@/components/Logo.tsx';
-import { ThemeToggler } from '@/components/Sidebar/ThemeToggler.tsx';
 
 import { TagFilter } from './TagFilter';
 import { Folders } from './Folders';
@@ -22,7 +22,7 @@ export const AppSidebar = observer(({ ...props }: AppSidebarProps) => {
           <SidebarMenuItem className="flex w-full justify-between pl-2">
             <Logo />
             <div className="ml-auto flex items-center gap-0.5">
-              <ThemeToggler />
+              <OverviewButton />
               <SettingsButton />
               {isMobile && (
                 <Button variant="ghost" size="icon" aria-label="Close sidebar" onClick={toggleSidebar}>

@@ -24,6 +24,7 @@ export const bookmark = z.object({
   description: z.string().max(4000).default(""),
   notes: z.string().max(10000).default(""),
   image: web.or(z.literal("")).default(""),
+  favicon: web.or(z.literal("")).default(""),
   folder: id.nullable().default(null),
   tags: z.array(id).max(50).default([]),
 });
