@@ -283,6 +283,34 @@ const Table: React.FC = observer(() => {
     store.fetchCounts();
   }, [store]);
   useEffect(() => {
+    let lastSync = Date.now();
+    const sync = (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastSync < 1000) return;
+      lastSync = now;
+      void store.reload(false);
+    };
+    const onFocus = () => sync();
+    const onSync = () => sync(true);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('favolink-sync', onSync);
+    document.addEventListener('visibilitychange', onVisibility);
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel('favolink-sync');
+      channel.onmessage = onSync;
+    }
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('favolink-sync', onSync);
+      document.removeEventListener('visibilitychange', onVisibility);
+      channel?.close();
+    };
+  }, [store]);
+  useEffect(() => {
     const sort =
       sortByParam === 'created_at'
         ? isSortOrderDescParam

@@ -198,6 +198,23 @@ async function capture(tab: chrome.tabs.Tab) {
           await Promise.all([
             badge(tabId, "✓", "Saved to Favolink"),
             notifyTab(tabId, "saved", "Saved to Favolink", data.title),
+            chrome.tabs
+              .query({ url: origin + "/*" })
+              .then((tabs) => {
+                const target = tabs.find((t) => t.id !== undefined)?.id;
+                if (target === undefined) return;
+                return chrome.scripting.executeScript({
+                  target: { tabId: target },
+                  func: () => {
+                    window.dispatchEvent(new Event("favolink-sync"));
+                    if (typeof BroadcastChannel === "undefined") return;
+                    const ch = new BroadcastChannel("favolink-sync");
+                    ch.postMessage("sync");
+                    ch.close();
+                  },
+                });
+              })
+              .catch(() => {}),
           ]);
           return;
         }

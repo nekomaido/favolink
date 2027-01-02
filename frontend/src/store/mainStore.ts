@@ -147,14 +147,26 @@ class MainStore {
     attempt(async () => {
       this.counts = await api<typeof this.counts>('counts');
     });
-  reload = async () => {
+  reload = async (broadcast = true) => {
     await Promise.all([this.fetchItems(), this.fetchCounts(), this.fetchTags(), this.fetchFolders()]);
+    if (broadcast) this.notifySync();
     return true;
+  };
+  notifySync = () => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    try {
+      const channel = new BroadcastChannel('favolink-sync');
+      channel.postMessage('sync');
+      channel.close();
+    } catch {
+      /* empty */
+    }
   };
   createTag = () =>
     attempt(async () => {
       const saved = await api<Tag>('tags', { title: untitled(this.tagsArray) });
       this.tags[saved.id] = saved;
+      this.notifySync();
       return saved;
     });
   onDeleteTag = (id: number) =>
@@ -166,6 +178,7 @@ class MainStore {
     attempt(async () => {
       const saved = await api<Tag>('tags/' + id, { title }, 'PATCH');
       this.tags[id] = saved;
+      this.notifySync();
       return true;
     });
   createFolder = (parent: number | null) =>
@@ -175,6 +188,7 @@ class MainStore {
       await api('folders/' + id + '/' + field, { [field]: value }, 'PATCH');
       const folder = this.folderById.get(id);
       if (folder) folder[field] = value;
+      this.notifySync();
     });
   saveFolder = (data: Omit<Folder, 'id'>, id?: number) =>
     attempt(async () => {
@@ -182,6 +196,7 @@ class MainStore {
       const previous = this.folders.find((f) => f.id === saved.id);
       this.folders = [...this.folders.filter((f) => f.id !== saved.id), saved];
       if (previous && previous.parent !== saved.parent) await this.fetchItems();
+      this.notifySync();
       return saved;
     });
   deleteFolder = (id: number) =>
