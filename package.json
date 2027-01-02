@@ -1,6 +1,6 @@
 {
   "name": "favolink",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Favolink is a private bookmark manager with folders and tags, full-text search and cached previews.",
   "scripts": {
     "reset-auth": "node scripts/reset-auth.mjs",

@@ -212,6 +212,10 @@ export async function testClipper({ dir, base, api, user }) {
     );
     await fixture.locator("input").blur();
     await fixture.keyboard.press("Control+Shift+8");
+    await fixture
+      .locator("#favolink-clipper-toast")
+      .getByText("Saved to Favolink")
+      .waitFor({ timeout: 5000 });
     for (let i = 0; i < 40; i++) {
       await fixture.waitForTimeout(100);
       if ((await api("bookmarks")).items.some((r) => r.url === other)) break;

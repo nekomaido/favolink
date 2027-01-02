@@ -35,11 +35,99 @@ function readPage() {
     image,
   };
 }
+// Executed in the active tab's isolated world. Do not reference module variables.
+function renderToast(
+  state: "saving" | "saved" | "dismiss",
+  label: string,
+  detail: string,
+) {
+  const id = "favolink-clipper-toast";
+  const existing = document.getElementById(id) as
+    | (HTMLDivElement & { _timer?: number })
+    | null;
+  if (state === "dismiss") {
+    if (existing) {
+      clearTimeout(existing._timer);
+      existing.remove();
+    }
+    return;
+  }
+  const host = existing ?? (document.createElement("div") as HTMLDivElement & { _timer?: number });
+  if (!existing) {
+    host.id = id;
+    host.style.cssText =
+      "position:fixed;top:16px;right:16px;z-index:2147483647;pointer-events:none;";
+    host.attachShadow({ mode: "open" });
+    (document.body || document.documentElement).append(host);
+  }
+  clearTimeout(host._timer);
+  const root = host.shadowRoot!;
+  const icon =
+    state === "saving"
+      ? '<span class="icon saving" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><circle class="track" cx="10" cy="10" r="7.5" stroke-width="2"/><path class="arc" d="M10 2.5A7.5 7.5 0 0 1 17.5 10" stroke-width="2" stroke-linecap="round"/></svg></span>'
+      : '<span class="icon saved" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><circle class="bg" cx="10" cy="10" r="9"/><path class="check" d="M6.2 10.3L8.8 12.9L14 7.5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  root.innerHTML =
+    "<style>" +
+    ":host{all:initial;position:fixed;top:16px;right:16px;z-index:2147483647;pointer-events:none;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}" +
+    ".card{display:flex;align-items:center;gap:10px;max-width:300px;padding:10px 14px;border-radius:12px;background:#ffffff;color:#111111;border:1px solid rgba(0,0,0,.09);box-shadow:0 10px 30px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.06);opacity:0;transform:translateY(-8px) scale(.96);transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .24s cubic-bezier(.16,1,.3,1);}" +
+    ".card.show{opacity:1;transform:translateY(0) scale(1);}" +
+    ".card.hide{opacity:0;transform:translateY(-6px) scale(.97);}" +
+    ".icon{display:grid;place-items:center;width:20px;height:20px;flex:none;}" +
+    ".icon svg{width:20px;height:20px;display:block;}" +
+    ".saving svg{animation:spin .75s linear infinite;}" +
+    ".saving .track{stroke:rgba(0,0,0,.14);}" +
+    ".saving .arc{stroke:#111111;}" +
+    ".saved{animation:pop .28s cubic-bezier(.22,1.25,.36,1) both;}" +
+    ".saved .bg{fill:#16a34a;}" +
+    ".saved .check{stroke:#ffffff;stroke-dasharray:16;stroke-dashoffset:16;animation:draw .26s .08s ease-out forwards;}" +
+    ".text{min-width:0;display:flex;flex-direction:column;gap:1px;}" +
+    ".label{font-size:13px;font-weight:600;line-height:1.25;white-space:nowrap;}" +
+    ".detail{font-size:11.5px;line-height:1.25;color:#666666;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}" +
+    "@keyframes spin{to{transform:rotate(360deg);}}" +
+    "@keyframes pop{0%{transform:scale(.6);opacity:0;}100%{transform:scale(1);opacity:1;}}" +
+    "@keyframes draw{to{stroke-dashoffset:0;}}" +
+    "@media(prefers-color-scheme:dark){.card{background:#18181b;color:#fafafa;border-color:rgba(255,255,255,.12);box-shadow:0 12px 32px rgba(0,0,0,.5);}.saving .track{stroke:rgba(255,255,255,.18);}.saving .arc{stroke:#fafafa;}.detail{color:#a1a1aa;}}" +
+    "@media(prefers-reduced-motion:reduce){.card,.saving svg,.saved,.saved .check{animation:none;transition:none;}.saved .check{stroke-dashoffset:0;}}" +
+    "</style>" +
+    '<div class="card" role="status" aria-live="polite">' +
+    icon +
+    '<div class="text"><div class="label"></div><div class="detail"></div></div></div>';
+  const card = root.querySelector(".card")!;
+  root.querySelector(".label")!.textContent = label;
+  const detailEl = root.querySelector(".detail") as HTMLDivElement;
+  if (detail) detailEl.textContent = detail;
+  else detailEl.remove();
+  if (existing) card.classList.add("show");
+  else requestAnimationFrame(() => card.classList.add("show"));
+  if (state === "saved") {
+    host._timer = window.setTimeout(() => {
+      card.classList.remove("show");
+      card.classList.add("hide");
+      host._timer = window.setTimeout(() => host.remove(), 220);
+    }, 2200);
+  }
+}
+async function notifyTab(
+  tabId: number,
+  state: "saving" | "saved" | "dismiss",
+  label = "",
+  detail = "",
+) {
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: renderToast,
+      args: [state, label, detail],
+    });
+  } catch {
+    // Protected pages fall back to the extension toolbar badge.
+  }
+}
 async function badge(tabId: number, text: string, title: string) {
   await chrome.action.setTitle({ tabId, title });
   await chrome.action.setBadgeBackgroundColor({
     tabId,
-    color: text === "✓" ? "#168451" : "#B04F17",
+    color: text === "✓" ? "#168451" : text === "…" ? "#52525b" : "#B04F17",
   });
   await chrome.action.setBadgeText({ tabId, text });
 }
@@ -94,6 +182,10 @@ async function capture(tab: chrome.tabs.Tab) {
         if (!session.ok || (await session.json()).authenticated !== true) {
           return await editor();
         }
+        await Promise.all([
+          badge(tabId, "…", "Saving to Favolink…"),
+          notifyTab(tabId, "saving", "Saving to Favolink…", data.title),
+        ]);
         const r = await fetch(origin + "/api/v1/bookmarks", {
           method: "POST",
           credentials: "include",
@@ -103,10 +195,21 @@ async function capture(tab: chrome.tabs.Tab) {
           body: JSON.stringify({ ...data, folder }),
         });
         if (r.status === 201 && (await r.json()).id) {
-          await badge(tabId, "✓", "Saved to Favolink");
+          await Promise.all([
+            badge(tabId, "✓", "Saved to Favolink"),
+            notifyTab(tabId, "saved", "Saved to Favolink", data.title),
+          ]);
           return;
         }
+        await Promise.all([
+          badge(tabId, "", "Save to Favolink"),
+          notifyTab(tabId, "dismiss"),
+        ]);
       } catch {
+        await Promise.all([
+          badge(tabId, "", "Save to Favolink"),
+          notifyTab(tabId, "dismiss"),
+        ]);
         /* Recover in the editor without automatically retrying the write. */
       }
     }
