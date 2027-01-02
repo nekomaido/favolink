@@ -1347,10 +1347,21 @@ try {
     await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
     await all.waitFor();
     await filterPanel.waitFor();
-    await library
-      .getByTitle("Links", { exact: true })
-      .first()
-      .click({ button: "right" });
+    const mobileLinks = library.getByTitle("Links", { exact: true }).first();
+    await mobileLinks.evaluate((el) =>
+      Promise.all(
+        (el.closest('[data-slot="sheet-content"]') ?? el)
+          .getAnimations()
+          .map((a) => a.finished),
+      ),
+    );
+    const linksBox = await mobileLinks.boundingBox();
+    await mobileLinks.dispatchEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: linksBox.x + linksBox.width / 2,
+      clientY: linksBox.y + linksBox.height / 2,
+    });
     await page.getByRole("menuitem", { name: "Change icon" }).click();
     const iconPanel = page.getByRole("group", { name: "Folder icon" });
     await iconPanel.waitFor();
