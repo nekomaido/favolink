@@ -141,45 +141,50 @@ async function parseWorkerHtml(r: Response) {
     .arrayBuffer();
   return { title, firstImage, meta };
 }
+export async function fetchMetadata(
+  url: string,
+  env: Bindings,
+  local: boolean,
+) {
+  const r = await download(url, env, local);
+  const { title, firstImage, meta } = await (
+    env.NODE?.parseHtml ?? parseWorkerHtml
+  )(r);
+  let image = "";
+  for (const candidate of [
+    meta["og:image"],
+    meta["twitter:image"],
+    firstImage,
+  ]) {
+    if (!candidate) continue;
+    try {
+      image = web.parse(
+        new URL(
+          decodeHTMLAttribute(candidate),
+          r.headers.get("x-final-url") || url,
+        ).href,
+      );
+      break;
+    } catch {
+      continue;
+    }
+  }
+  return {
+    title: (meta["og:title"] || title).trim().slice(0, 500),
+    description: (meta["og:description"] || meta.description || "").slice(
+      0,
+      4000,
+    ),
+    image,
+  };
+}
 export function cacheRoutes() {
   app.post("/metadata", async (c) => {
     const url = web.parse((await c.req.json<{ url: string }>()).url);
     try {
-      const r = await download(
-        url,
-        c.env,
-        new URL(c.req.url).protocol === "http:",
+      return c.json(
+        await fetchMetadata(url, c.env, new URL(c.req.url).protocol === "http:"),
       );
-      const { title, firstImage, meta } = await (
-        c.env.NODE?.parseHtml ?? parseWorkerHtml
-      )(r);
-      let image = "";
-      for (const candidate of [
-        meta["og:image"],
-        meta["twitter:image"],
-        firstImage,
-      ]) {
-        if (!candidate) continue;
-        try {
-          image = web.parse(
-            new URL(
-              decodeHTMLAttribute(candidate),
-              r.headers.get("x-final-url") || url,
-            ).href,
-          );
-          break;
-        } catch {
-          continue;
-        }
-      }
-      return c.json({
-        title: (meta["og:title"] || title).trim().slice(0, 500),
-        description: (meta["og:description"] || meta.description || "").slice(
-          0,
-          4000,
-        ),
-        image,
-      });
     } catch (e) {
       const reason = e instanceof Error ? e.message : "";
       const detail =

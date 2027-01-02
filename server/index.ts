@@ -12,9 +12,10 @@ import {
   folder,
   folderColor,
   folderIcon,
+  type Folder,
   type Item,
 } from "../shared";
-import { cacheRoutes, forget } from "./media";
+import { cacheRoutes, fetchMetadata, forget } from "./media";
 cacheRoutes();
 const tags = sqliteTable("tags", {
   id: integer().primaryKey(),
@@ -66,6 +67,24 @@ app.get("/folders", async (c) => {
 app.post("/folders", async (c) => {
   const { title, parent, color, icon } = folder.parse(await c.req.json());
   const db = c.env.DB;
+  let resolvedColor = color;
+  let resolvedIcon = icon;
+  if (
+    parent !== null &&
+    (resolvedColor === undefined || resolvedIcon === undefined)
+  ) {
+    const inherited = await db
+      .prepare(
+        "SELECT (SELECT color FROM folder_colors WHERE folder_id=?) AS color," +
+          "(SELECT icon FROM folder_icons WHERE folder_id=?) AS icon",
+      )
+      .bind(parent, parent)
+      .first<{ color: Folder["color"] | null; icon: Folder["icon"] | null }>();
+    if (resolvedColor === undefined && inherited?.color)
+      resolvedColor = inherited.color;
+    if (resolvedIcon === undefined && inherited?.icon)
+      resolvedIcon = inherited.icon;
+  }
   const statements = [
     db
       .prepare(
@@ -74,7 +93,7 @@ app.post("/folders", async (c) => {
       .bind(title, parent),
   ];
   for (const field of ["color", "icon"] as const) {
-    const value = field === "color" ? color : icon;
+    const value = field === "color" ? resolvedColor : resolvedIcon;
     if (!value) continue;
     // The unique sibling name identifies the new folder within this transaction.
     statements.push(
@@ -90,7 +109,10 @@ app.post("/folders", async (c) => {
     title: string;
     parent: number | null;
   }>(statements);
-  return c.json({ ...created.results[0], color, icon }, 201);
+  return c.json(
+    { ...created.results[0], color: resolvedColor, icon: resolvedIcon },
+    201,
+  );
 });
 for (const field of ["color", "icon"] as const) {
   const schema = field === "color" ? folderColor : folderIcon.nullable();
@@ -309,8 +331,32 @@ function statements(db: D1Database, b: z.infer<typeof bookmark>, key?: number) {
   return ops;
 }
 app.post("/bookmarks", async (c) => {
-  const b = bookmark.parse(await c.req.json());
-  const [r] = await c.env.DB.batch<{ id: number }>(statements(c.env.DB, b));
+  let b = bookmark.parse(await c.req.json());
+  const db = c.env.DB;
+  if (!b.image || !b.description || b.title === b.url) {
+    const exists = await db
+      .prepare("SELECT 1 FROM bookmarks WHERE url=?")
+      .bind(b.url)
+      .first();
+    if (!exists) {
+      try {
+        const meta = await fetchMetadata(
+          b.url,
+          c.env,
+          new URL(c.req.url).protocol === "http:",
+        );
+        b = {
+          ...b,
+          title: b.title === b.url && meta.title ? meta.title : b.title,
+          description: b.description || meta.description,
+          image: b.image || meta.image,
+        };
+      } catch {
+        // Save the bookmark even if the target site is unreachable or blocks previews.
+      }
+    }
+  }
+  const [r] = await db.batch<{ id: number }>(statements(db, b));
   return c.json({ ...b, id: r.results[0].id }, 201);
 });
 app.patch("/bookmarks/:id", async (c) => {

@@ -21,6 +21,8 @@ import { PreviewImage } from '@/components/Table/Fields/PreviewImage.tsx';
 import { cn, safeDecodeURI } from '@/lib/utils.ts';
 import { DuplicatesList } from '@/components/EditItem/DuplicatesList.tsx';
 import { observer } from 'mobx-react-lite';
+import { api } from '../../../../src/api';
+import type { Item } from '../../../../shared';
 
 interface EditItemFormProps {
   item: ItemType | null;
@@ -98,6 +100,45 @@ const EditItemForm = observer(
     useEffect(() => {
       form.reset(defaultValues);
     }, [defaultValues, form]);
+
+    // Auto-fetch metadata when adding a new bookmark with a valid URL and empty metadata fields.
+    const autoFetchedUrl = useRef<string | null>(null);
+    useEffect(() => {
+      if (item) return;
+      let processedUrl: string;
+      try {
+        processedUrl = UrlSchema.parse(url);
+        if (!processedUrl.startsWith('http://') && !processedUrl.startsWith('https://')) return;
+      } catch {
+        return;
+      }
+      if (autoFetchedUrl.current === processedUrl) return;
+      const values = form.getValues();
+      if (values.title && values.description && values.image) return;
+      let cancelled = false;
+      const timer = setTimeout(async () => {
+        autoFetchedUrl.current = processedUrl;
+        setIsMetadataLoading(true);
+        try {
+          const data = await api<Pick<Item, 'title' | 'description' | 'image'>>('metadata', { url: processedUrl });
+          if (cancelled || form.getValues('url')?.trim() !== url.trim()) return;
+          if (!form.getValues('title') && data.title) form.setValue('title', data.title, { shouldValidate: true });
+          if (!form.getValues('description') && data.description) form.setValue('description', data.description);
+          if (!form.getValues('image') && data.image) {
+            form.setValue('image', safeDecodeURI(data.image));
+            setForceImageRefetch(true);
+          }
+        } catch {
+          // Silent fallback: users can still save manually without an error toast.
+        } finally {
+          if (!cancelled) setIsMetadataLoading(false);
+        }
+      }, 400);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }, [item, url, form]);
 
     const handleSaveClose = async (values: ItemDraft) => {
       let result;

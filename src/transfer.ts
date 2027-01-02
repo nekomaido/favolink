@@ -83,10 +83,12 @@ export async function importData(
   }
   let added = 0,
     skipped = 0;
+  const queue: unknown[] = [];
   async function save(data: unknown) {
     const parsed = bookmark.safeParse(data);
     if (!parsed.success) {
       skipped++;
+      progress("Imported " + added + " · skipped " + skipped);
       return;
     }
     try {
@@ -97,6 +99,14 @@ export async function importData(
       skipped++;
     }
     progress("Imported " + added + " · skipped " + skipped);
+  }
+  async function flush() {
+    let index = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(4, queue.length) }, async () => {
+        while (index < queue.length) await save(queue[index++]);
+      }),
+    );
   }
   async function labels(names: string[]) {
     const ids = [];
@@ -137,7 +147,7 @@ export async function importData(
         b.tags.some((k) => !labels.has(k))
       )
         throw Error("Invalid bookmark references");
-      await save({
+      queue.push({
         ...b,
         folder: b.folder ? map.get(b.folder) : null,
         tags: b.tags.map((k) => labels.get(k)),
@@ -150,7 +160,7 @@ export async function importData(
     }).data;
     for (const row of rows) {
       const url = row.url || row.given_url;
-      await save({
+      queue.push({
         url,
         title: row.title || url,
         tags: await labels((row.tags || "").split(/[,|]/)),
@@ -176,7 +186,7 @@ export async function importData(
         continue;
       }
       const url = a.getAttribute("href");
-      await save({
+      queue.push({
         url,
         title: a.textContent?.trim() || url,
         folder: dest,
@@ -184,5 +194,6 @@ export async function importData(
       });
     }
   }
+  await flush();
   progress("Imported " + added + " · skipped " + skipped);
 }

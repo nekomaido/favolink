@@ -25,21 +25,22 @@ export function ThemeProvider({ children, defaultTheme, storageKey, ...props }: 
 
   useEffect(() => {
     const root = window.document.documentElement;
-
-    root.classList.remove('light', 'dark');
+    const apply = (dark: boolean) => {
+      root.classList.toggle('dark', dark);
+      root.classList.toggle('light', !dark);
+      const color = dark ? '#0a0a0a' : '#ffffff';
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', color));
+    };
 
     if (theme === 'system') {
       const system = window.matchMedia('(prefers-color-scheme: dark)');
-      const sync = () => {
-        root.classList.toggle('dark', system.matches);
-        root.classList.toggle('light', !system.matches);
-      };
+      const sync = () => apply(system.matches);
       sync();
       system.addEventListener('change', sync);
       return () => system.removeEventListener('change', sync);
     }
 
-    root.classList.add(theme);
+    apply(theme === 'dark');
   }, [theme]);
 
   const value = {

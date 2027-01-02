@@ -125,6 +125,27 @@ try {
   const iconPath = "folders/" + child.id + "/icon";
   await api(iconPath, { icon: "Unknown" }, 400, "PATCH");
   await api(iconPath, { icon: "Reading" }, 200, "PATCH");
+  const grandchild = await api(
+    "folders",
+    { title: "Serif", parent: child.id },
+    201,
+  );
+  assert.equal(grandchild.color, "#30d158");
+  assert.equal(grandchild.icon, "Reading");
+  const storedGrandchild = (await api("folders")).find(
+    (f) => f.id === grandchild.id,
+  );
+  assert.equal(storedGrandchild.color, "#30d158");
+  assert.equal(storedGrandchild.icon, "Reading");
+  const plainGrandchild = await api(
+    "folders",
+    { title: "Sans", parent: child.id, color: null, icon: null },
+    201,
+  );
+  assert.equal(plainGrandchild.color, null);
+  assert.equal(plainGrandchild.icon, null);
+  await api("folders/" + grandchild.id, {}, 200, "DELETE");
+  await api("folders/" + plainGrandchild.id, {}, 200, "DELETE");
   const label = await api("tags", { title: "Type" }, 201);
   const otherLabel = await api("tags", { title: "Reference" }, 201);
   await api("tags", { title: "type" }, 409);
@@ -165,6 +186,24 @@ try {
     { ...meta, url, folder: child.id, tags: [label.id, otherLabel.id] },
     201,
   );
+  const autoEnriched = await api(
+    "bookmarks",
+    { url: url + "twitter", title: url + "twitter" },
+    201,
+  );
+  assert.equal(autoEnriched.title, "Fixture");
+  assert.equal(autoEnriched.image, url + "twitter.png");
+  const customEnriched = await api(
+    "bookmarks",
+    { url: url + "first", title: "Custom title" },
+    201,
+  );
+  assert.equal(customEnriched.title, "Custom title");
+  assert.equal(customEnriched.image, url + "first.png?w=1&h=2");
+  await api("bookmarks/bulk", {
+    action: "delete",
+    ids: [autoEnriched.id, customEnriched.id],
+  });
   await api("bookmarks", { ...meta, url }, 409);
   await api("bookmarks", { ...meta, url: "javascript:alert(1)" }, 400);
   await api("bookmarks", { url: "https://example.org", title: "Other" }, 201);
@@ -305,6 +344,26 @@ try {
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByText("Other", { exact: true }).first().waitFor();
     await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByLabel("URL", { exact: true }).fill(url + "first");
+    await page
+      .locator('input[name="title"]')
+      .evaluate(
+        (el) =>
+          new Promise((resolve, reject) => {
+            const deadline = Date.now() + 3000;
+            const check = () => {
+              if (el.value === "Fixture") resolve(true);
+              else if (Date.now() > deadline)
+                reject(new Error("Auto-fetch title timed out: " + el.value));
+              else setTimeout(check, 50);
+            };
+            check();
+          }),
+      );
+    assert.equal(
+      await page.getByLabel("Image URL", { exact: true }).inputValue(),
+      url + "first.png?w=1&h=2",
+    );
     await page.getByLabel("URL", { exact: true }).fill("https://test.example");
     await page.getByLabel("Title", { exact: true }).fill("Browser test");
     await page.getByLabel("Image URL", { exact: true }).fill(meta.image);
