@@ -104,7 +104,7 @@ function FacetedFilter({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 border-dashed">
+        <Button variant="outline" size="sm" className="h-8 border-dashed px-2 text-xs sm:px-2.5 sm:text-sm">
           <Icon className="size-3.5" />
           {title}
           {selected.size > 0 && (
@@ -455,7 +455,7 @@ export const Overview = observer(() => {
             /* empty */
           }
           return (
-            <div className="flex min-w-52 max-w-md items-center gap-2.5">
+            <div className="flex w-[calc(100vw-7.25rem)] min-w-0 items-center gap-2.5 sm:w-auto sm:min-w-52 sm:max-w-md">
               <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md">
                 <BookmarkFavicon item={item} className="size-7 rounded-md" fallbackClassName="size-4 text-muted-foreground" />
               </div>
@@ -674,27 +674,28 @@ export const Overview = observer(() => {
     <LibraryDrag>
       <Dashboard>
       <div className="relative flex h-dvh flex-col overflow-hidden">
-        <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        <header className="flex min-h-14 shrink-0 items-center gap-1.5 border-b px-2.5 py-2 sm:gap-2 sm:px-4 max-sm:[&>[data-slot=separator]]:hidden">
           <SidebarToggler />
           <Button
             variant="ghost"
             size="sm"
             onClick={() => navigate('/' + location.search)}
-            className="gap-1.5 px-2"
+            className="size-8 shrink-0 gap-1.5 p-0 sm:w-auto sm:px-2"
+            aria-label="Back to library"
             title="Back to library"
           >
             <ArrowLeft className="size-4" />
             <span className="hidden sm:inline">Library</span>
           </Button>
-          <Separator orientation="vertical" className="h-5" />
-          <div className="flex items-center gap-2">
-            <h1 className="text-base font-semibold">Overview</h1>
-            <Badge variant="secondary" className="font-normal tabular-nums">
+          <Separator orientation="vertical" className="hidden data-[orientation=vertical]:h-5 sm:block" />
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <h1 className="truncate text-base font-semibold">Overview</h1>
+            <Badge variant="secondary" className="shrink-0 font-normal tabular-nums">
               {filteredItems.length}
               {filteredItems.length !== items.length ? ` / ${items.length}` : ''}
             </Badge>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Button
               variant="outline"
               size="icon-sm"
@@ -705,16 +706,16 @@ export const Overview = observer(() => {
             >
               <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} />
             </Button>
-            <Button size="sm" onClick={store.openItemCreateModal}>
+            <Button size="sm" className="px-2.5 sm:px-3" onClick={store.openItemCreateModal}>
               <PlusIcon className="size-4" />
               Add
             </Button>
           </div>
         </header>
 
-        <div className="flex flex-1 flex-col gap-3 overflow-hidden p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-3 sm:p-4">
           {/* DiceUI-style Toolbar */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <div className="relative w-full sm:w-64">
               <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
               <Input
@@ -785,7 +786,7 @@ export const Overview = observer(() => {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="ml-auto h-8 text-xs">
+                <Button variant="outline" size="sm" className="ml-auto h-8 px-2 text-xs sm:px-2.5">
                   <SlidersHorizontal className="size-3.5" />
                   View
                 </Button>

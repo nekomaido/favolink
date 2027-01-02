@@ -52,7 +52,8 @@ export async function startPreviewBridge() {
             "user-agent":
               "Mozilla/5.0 (compatible; Favolink/2.0; bookmark preview)",
             "accept-encoding": "identity",
-            accept: "text/html,image/*;q=0.9,*/*;q=0.1",
+            accept:
+              "text/html,application/xhtml+xml,image/avif,image/webp,image/*;q=0.9,*/*;q=0.1",
           },
         },
         (r) => {

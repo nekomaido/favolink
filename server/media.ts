@@ -3,6 +3,161 @@ import { app, hash, type Env } from "./auth";
 import { web, id } from "../shared";
 type Bindings = Env["Bindings"];
 const budget = 8_000_000_000;
+const HTML_MAX_BYTES = 2_000_000;
+const MEDIA_MAX_BYTES = 5_000_000;
+const USER_AGENT =
+  "Mozilla/5.0 (compatible; Favolink/2.0; bookmark preview)";
+const IMAGE_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/bmp",
+  "image/svg+xml",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+]);
+const SNIFFABLE_TYPES = new Set([
+  "",
+  "application/octet-stream",
+  "binary/octet-stream",
+  "application/binary",
+  "text/plain",
+]);
+
+function normalizeContentType(header: string | null) {
+  const raw = header?.split(";")[0].trim().toLowerCase() || "";
+  if (raw === "image/jpg" || raw === "image/pjpeg") return "image/jpeg";
+  if (raw === "image/x-png") return "image/png";
+  if (raw === "image/x-ms-bmp") return "image/bmp";
+  if (
+    raw === "image/ico" ||
+    raw === "image/icon" ||
+    raw === "application/ico" ||
+    raw === "application/x-ico"
+  )
+    return "image/x-icon";
+  return raw;
+}
+
+function sniffImageType(bytes: Uint8Array): string {
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  )
+    return "image/png";
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  )
+    return "image/jpeg";
+  if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  )
+    return "image/gif";
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  )
+    return "image/webp";
+  if (
+    bytes.length >= 12 &&
+    bytes[4] === 0x66 &&
+    bytes[5] === 0x74 &&
+    bytes[6] === 0x79 &&
+    bytes[7] === 0x70
+  ) {
+    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+    if (
+      brand === "avif" ||
+      brand === "avis" ||
+      brand === "mif1" ||
+      brand === "msf1"
+    )
+      return "image/avif";
+  }
+  if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d)
+    return "image/bmp";
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x00 &&
+    bytes[1] === 0x00 &&
+    (bytes[2] === 0x01 || bytes[2] === 0x02) &&
+    bytes[3] === 0x00
+  )
+    return "image/x-icon";
+  const head = new TextDecoder("utf-8", { fatal: false })
+    .decode(bytes.subarray(0, 512))
+    .replace(/^\uFEFF/, "")
+    .replace(/^(?:\s|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>)+/i, "");
+  if (/^<svg(?:\s|>|\/)/i.test(head)) return "image/svg+xml";
+  return "";
+}
+
+async function readBounded(
+  stream: ReadableStream<Uint8Array>,
+  maxBytes: number,
+) {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw Error("Too large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+function mediaHeaders(contentType: string, cache?: "hit" | "miss") {
+  const headers: Record<string, string> = {
+    "content-type": contentType,
+    "x-content-type-options": "nosniff",
+  };
+  if (cache) headers["x-cache"] = cache;
+  if (contentType === "image/svg+xml")
+    headers["content-security-policy"] = "sandbox";
+  return headers;
+}
+
 async function download(
   input: string,
   env: Bindings,
@@ -49,6 +204,10 @@ async function download(
     const bridge = env.PREVIEW_BRIDGE?.split("-");
     if (local && !bridge)
       throw Error("Start the local server with npm run dev to fetch previews.");
+    const accept =
+      mode === "html"
+        ? "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"
+        : "image/avif,image/webp,image/png,image/jpeg,image/gif,image/svg+xml,image/*;q=0.8,*/*;q=0.5";
     const r = bridge
       ? await fetch("http://127.0.0.1:" + bridge[0] + "/", {
           method: "POST",
@@ -59,42 +218,53 @@ async function download(
             "x-preview-url": url.href,
           },
         })
-      : await fetch(url.href, { redirect: "manual", signal });
+      : await fetch(url.href, {
+          redirect: "manual",
+          signal,
+          headers: { "user-agent": USER_AGENT, accept },
+        });
     if (r.status >= 300 && r.status < 400 && r.headers.has("location")) {
       await r.body?.cancel();
       url = new URL(r.headers.get("location")!, url);
       continue;
     }
-    const type =
-      r.headers.get("content-type")?.split(";")[0].trim().toLowerCase() || "";
-    const validType =
-      mode === "image"
-        ? /^image\/(png|jpeg|gif|webp|avif)$/.test(type)
-        : mode === "favicon"
-          ? /^image\/(png|jpeg|gif|webp|avif|x-icon|vnd\.microsoft\.icon|svg\+xml)$/.test(
-              type,
-            )
-          : type === "text/html";
-    if (!r.ok || !r.body || !validType) {
+    const type = normalizeContentType(r.headers.get("content-type"));
+    if (!r.ok || !r.body) {
       await r.body?.cancel();
       throw Error(
-        !r.ok
-          ? "Website returned HTTP " + r.status
-          : "Unsupported content type",
+        !r.ok ? "Website returned HTTP " + r.status : "Unsupported content type",
       );
     }
-    let size = 0;
-    const body = r.body.pipeThrough(
-      new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, controller) {
-          size += chunk.length;
-          if (size > 2000000) throw Error("Too large");
-          controller.enqueue(chunk);
-        },
-      }),
-    );
-    return new Response(body, {
-      headers: { "content-type": type, "x-final-url": url.href },
+    if (mode === "html") {
+      if (type !== "text/html" && type !== "application/xhtml+xml") {
+        await r.body.cancel();
+        throw Error("Unsupported content type");
+      }
+      let size = 0;
+      const body = r.body.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            size += chunk.length;
+            if (size > HTML_MAX_BYTES) throw Error("Too large");
+            controller.enqueue(chunk);
+          },
+        }),
+      );
+      return new Response(body, {
+        headers: { "content-type": type, "x-final-url": url.href },
+      });
+    }
+    if (!IMAGE_TYPES.has(type) && !SNIFFABLE_TYPES.has(type)) {
+      await r.body.cancel();
+      throw Error("Unsupported content type");
+    }
+    const data = await readBounded(r.body, MEDIA_MAX_BYTES);
+    if (!data.byteLength) throw Error("Unsupported content type");
+    const sniffed = sniffImageType(data);
+    const resolvedType = sniffed || (IMAGE_TYPES.has(type) ? type : "");
+    if (!resolvedType) throw Error("Unsupported content type");
+    return new Response(data, {
+      headers: { "content-type": resolvedType, "x-final-url": url.href },
     });
   }
   throw Error("Redirects");
@@ -193,7 +363,9 @@ export async function fetchMetadata(
   let image = "";
   for (const candidate of [
     meta["og:image"],
+    meta["og:image:secure_url"],
     meta["twitter:image"],
+    meta["twitter:image:src"],
     firstImage,
   ]) {
     if (!candidate) continue;
@@ -260,7 +432,7 @@ export function cacheRoutes() {
         "image",
       );
       return new Response(await r.arrayBuffer(), {
-        headers: { "content-type": r.headers.get("content-type")! },
+        headers: mediaHeaders(r.headers.get("content-type")!),
       });
     } catch {
       return c.body(null, 404);
@@ -288,16 +460,6 @@ export function cacheRoutes() {
     mode: "image" | "favicon",
   ) {
     const key = await hash(url);
-    const makeHeaders = (contentType: string, cache: "hit" | "miss") => {
-      const headers: Record<string, string> = {
-        "content-type": contentType,
-        "x-cache": cache,
-        "x-content-type-options": "nosniff",
-      };
-      if (contentType === "image/svg+xml")
-        headers["content-security-policy"] = "sandbox";
-      return headers;
-    };
     const cached = await env.IMAGES.get(key);
     if (cached) {
       if (Date.now() - cached.uploaded.valueOf() > 86400000)
@@ -307,7 +469,7 @@ export function cacheRoutes() {
             .run(),
         );
       return new Response(cached.body, {
-        headers: makeHeaders(cached.httpMetadata!.contentType!, "hit"),
+        headers: mediaHeaders(cached.httpMetadata!.contentType!, "hit"),
       });
     }
     try {
@@ -334,9 +496,15 @@ export function cacheRoutes() {
         if (oldest) await remove(env, oldest);
       }
       return new Response(data, {
-        headers: makeHeaders(contentType, "miss"),
+        headers: mediaHeaders(contentType, "miss"),
       });
-    } catch {
+    } catch (e) {
+      console.warn(
+        "Media fetch failed:",
+        mode,
+        url,
+        e instanceof Error ? e.message : String(e),
+      );
       return null;
     }
   }

@@ -44,13 +44,22 @@ export function OverviewResults({
       )}
 
       {/* Data Table */}
-      <div className="flex-1 overflow-auto rounded-lg border">
+      <div className="min-h-0 flex-1 overflow-auto rounded-lg border [&>[data-slot=table-container]]:overflow-visible">
         <Table>
-          <TableHeader className="bg-muted/40 sticky top-0 z-10 backdrop-blur-sm">
+          <TableHeader className="bg-muted/90 sticky top-0 z-10 backdrop-blur-sm">
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id} className={header.id === 'select' ? 'w-10' : undefined}>
+                  <TableHead
+                    key={header.id}
+                    className={
+                      header.id === 'select'
+                        ? 'w-10'
+                        : header.id === 'actions'
+                          ? 'bg-muted sticky right-0 z-20 w-10 border-l sm:static sm:border-l-0 sm:bg-transparent'
+                          : undefined
+                    }
+                  >
                     {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                   </TableHead>
                 ))}
@@ -93,7 +102,16 @@ export function OverviewResults({
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                    <TableCell
+                      key={cell.id}
+                      className={
+                        cell.column.id === 'actions'
+                          ? 'bg-background sticky right-0 z-[1] border-l sm:static sm:border-l-0 sm:bg-transparent'
+                          : undefined
+                      }
+                    >
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
                   ))}
                 </TableRow>
               ))
@@ -102,11 +120,11 @@ export function OverviewResults({
         </Table>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="text-muted-foreground tabular-nums">
           {selectedCount} of {matchCount} row(s) selected.
         </div>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-4">
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground hidden sm:inline">Rows per page</span>
             <Select
